@@ -1222,15 +1222,15 @@ function updateMe(dt) {
   // revive
   let promptText = '';
   if (!ME.act || ME.act === 'revive') {
-    let best = null, bd = 2.2; for (const o of OTHERS.values()) if (o.dn && o.pres && o.pres.rd === B.rd) { const dd = Math.hypot(o.x - ME.x, o.z - ME.z); if (dd < bd) { bd = dd; best = o; } }
+    let best = null, bd = 2.2; for (const o of OTHERS.values()) if (o.dn && o.pres && o.pres.rd === B.rd && !(ME.revHold > 0 && o.id === ME.revId)) { const dd = Math.hypot(o.x - ME.x, o.z - ME.z); if (dd < bd) { bd = dd; best = o; } }
     if (best) {
-      if (keys.KeyE || BOT.rev) { if (ME.act !== 'revive' || ME.revId !== best.id) { ME.act = 'revive'; ME.at = 0; ME.revId = best.id; ME.revT = 0; } ME.revT += dt; ME.yaw = Math.atan2(best.x - ME.x, best.z - ME.z); promptText = `${best.name} を蘇生中… ${Math.min(100, ME.revT / 3 * 100) | 0}%`; if (ME.revT >= 3) { ME.act = ''; ME.revT = 3; } }
-      else { promptText = `E 長押しで ${best.name} を蘇生`; if (ME.act === 'revive') ME.act = ''; ME.revT = 0; }
+      if (keys.KeyE || BOT.rev) { if (ME.act !== 'revive' || ME.revId !== best.id) { ME.act = 'revive'; ME.at = 0; ME.revId = best.id; ME.revT = 0; } ME.revT += dt; ME.yaw = Math.atan2(best.x - ME.x, best.z - ME.z); promptText = `${best.name} を蘇生中… ${Math.min(100, ME.revT / 3 * 100) | 0}%`; if (ME.revT >= 3) { ME.act = ''; ME.revT = 3; ME.revHold = 1.5; } }
+      else { promptText = `E 長押しで ${best.name} を蘇生`; if (ME.act === 'revive') ME.act = ''; if (!(ME.revHold > 0)) ME.revT = 0; }
     } else if (ME.act === 'revive') ME.act = '';
   }
   if (!promptText && canCrit() && (!ME.act)) promptText = '攻撃で 致命の一撃';
   $('prompt').style.display = promptText ? 'block' : 'none'; $('prompt').textContent = promptText;
-  if (ME.act !== 'revive' && ME.revT < 3) ME.revT = 0;
+  if (ME.revHold > 0) ME.revHold -= dt; else if (ME.act !== 'revive') ME.revT = 0;
 }
 function dealDamage(dmg, pz) {
   ME.dmgOut += dmg; ME.pzOut += pz;
@@ -1339,10 +1339,9 @@ function netTick(dt) {
       if (bossHpGhost && b.hp < B.hp) bossHpGhost = 0; if (!bossHpGhost || b.hp < B.hp) B.hp = b.hp; else if (b.hp > B.hp + 400) B.hp = b.hp;
     }
   }
-  const pres = { n: ME.name, c: ME.ci, eq: eqKey(), x: +ME.x.toFixed(2), z: +ME.z.toFixed(2), y: +ME.yaw.toFixed(2), a: ME.act, t: +ME.at.toFixed(2), as: ME.actSeq, cb: ME.combo, g: ME.guard ? 1 : 0, hp: Math.round(ME.hp), mh: ME.max, dn: ME.dn ? 1 : 0, dm: ME.dmgOut, pz: ME.pzOut, pc: ME.pc || 0, rd: B.rd, rv: ME.act === 'revive' || ME.revT >= 3 ? ME.revId : '', rp: +ME.revT.toFixed(1) };
+  const pres = { n: ME.name, c: ME.ci, eq: eqKey(), x: +ME.x.toFixed(2), z: +ME.z.toFixed(2), y: +ME.yaw.toFixed(2), a: ME.act, t: +ME.at.toFixed(2), as: ME.actSeq, cb: ME.combo, g: ME.guard ? 1 : 0, hp: Math.round(ME.hp), mh: ME.max, dn: ME.dn ? 1 : 0, dm: ME.dmgOut, pz: ME.pzOut, pc: ME.pc || 0, rd: B.rd, rv: ME.act === 'revive' || ME.revHold > 0 ? ME.revId : '', rp: +ME.revT.toFixed(1) };
   if (NET.isLeader) pres.b = { id: BD.id, x: +B.x.toFixed(2), z: +B.z.toFixed(2), yw: +B.yaw.toFixed(3), hp: Math.round(B.hp), mx: B.max, atk: B.atk, at: +B.at.toFixed(2), as: B.as, sx: +B.sx.toFixed(1), sz: +B.sz.toFixed(1), jx: +B.jx.toFixed(1), jz: +B.jz.toFixed(1), mt: B.mt, ph: B.ph, hd: B.hard, rv: B.revived, sd: B.sd, rd: B.rd, tg: B.tgt, w: B.walk, pz: Math.round(B.poise) };
   NET.room.set(pres);
-  if (ME.revT >= 3) { ME.revHold = (ME.revHold || 0) + dt; if (ME.revHold > 1) { ME.revT = 0; ME.revHold = 0; } } else ME.revHold = 0;
 }
 
 /* ---------------- round / end ---------------- */
