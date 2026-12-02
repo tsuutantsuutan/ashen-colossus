@@ -537,7 +537,7 @@ const BOSSES = {
   grauval: { name: '灰燼の王 グラウヴァル', en: 'GRAUVAL, LORD OF CINDERS', desc: '大剣を振るう灰の巨像。動きは遅いが一撃が重く、溜めが長い。攻撃をつなげてくる。', hardDesc: '【ハード】HPを0にしても一度だけ炎をまとって蘇る。蘇生後は炎の波と連続叩きつけ。', formName: { 3: '再燃せし灰燼の王 グラウヴァル' },
     hp: 4000, theme: 'ember', rig: 'human', P0: HP0, atk: ATK_G,
     build: () => addGrauvalEvo(buildHumanoid({ scale: 1, weapon: 'greatsword', helm: 'crown', iron: 0x1c1918, iron2: 0x2a2420, ember: 0xff4a10, eye: 0xffa030, cape: 0x2a1a14, glow: 0xff6a20 })),
-    walk: [3.3, 4.2, 4.8], bodyR: 2.4, pmax: [460, 560, 640], critDist: 3.3, novaCol: 0xff5010, speed: [1, 1.1, 1.18], evoScale: 1.08,
+    walk: [3.3, 4.2, 4.8], bodyR: 2.4, pmax: [690, 840, 960], critDist: 3.3, novaCol: 0xff5010, speed: [1, 1.1, 1.18], evoScale: 1.08,
     chain: { sweep: ['slam', 'stomp', 'drag'], combo: ['slam', 'drag'], slam: ['stomp', 'sweep'], drag: ['sweep', 'slam'], jump: ['sweep', 'combo'], tackle: ['sweep', 'combo'], stomp: ['sweep', 'combo'], triple: ['stomp'] }, chainP: [.35, .55],
     phases: { normal: [{ at: .5, atk: 'roar' }], hard: [{ at: .55, atk: 'roar' }], revive: true },
     ai(c) { const o = []; if (c.d < 5.5) o.push('stomp', 'stomp'); if (c.behind && c.d < 8) o.push('stomp', 'stomp', 'stomp');
@@ -548,7 +548,7 @@ const BOSSES = {
   selna: { name: '雷槍の処刑者 セルナ', en: 'SELNA, THE THUNDER EXECUTIONER', desc: '槍斧の騎士。横に跳んでから連続突き、回転斬り、棒高跳びのような急襲。足を止めない。', hardDesc: '【ハード】HP4割で「雷神」に進化。巨大化して宙に浮き、瞬間移動と天からの雷撃。', formName: { 3: '雷神 セルナ' },
     hp: 3400, theme: 'storm', rig: 'human', P0: SP0, atk: ATK_S,
     build: () => addSelnaEvo(buildHumanoid({ scale: .72, weapon: 'halberd', helm: 'crest', slim: true, iron: 0x3a3c48, iron2: 0x5a5c6a, ember: 0x5a7aff, eye: 0xc8d8ff, cape: 0x1c1a3a, glow: 0x8aa0ff, blade: 0x8a8ea0 })),
-    walk: [4.4, 5.2, 6.0], bodyR: 1.8, pmax: [380, 460, 540], critDist: 2.5, novaCol: 0x8aa0ff, speed: [1, 1.12, 1.2], evoScale: 1.35, hover: 1.4,
+    walk: [4.4, 5.2, 6.0], bodyR: 1.8, pmax: [570, 690, 810], critDist: 2.5, novaCol: 0x8aa0ff, speed: [1, 1.12, 1.2], evoScale: 1.35, hover: 1.4,
     chain: { sidestep: ['thrust', 'flurry', 'lunge', 'reap'], thrust: ['flurry', 'reap', 'sidestep', 'spin'], flurry: ['spin', 'sidestep', 'reap'], reap: ['thrust', 'sidestep'], spin: ['thrust', 'vault'], vault: ['flurry', 'sidestep'], lunge: ['flurry', 'spin'], blink: ['flurry', 'reap', 'blink'], chainlight: ['sidestep', 'thrust'] }, chainP: [.6, .78],
     phases: { normal: [{ at: .5, atk: 'roar' }], hard: [{ at: .72, atk: 'roar' }, { at: .4, atk: 'ascend' }] },
     ai(c) { const o = [];
@@ -559,7 +559,7 @@ const BOSSES = {
       if (c.ph >= 3) o.push('blink', 'blink', 'skyfall', 'stormrain'); return o; } },
   vern: { name: '霜牙の獣 ヴェルン', en: 'VERN, THE FROSTFANG BEAST', desc: '氷の巨獣。様子を見ながら回り込み、隙を見て飛びかかる。噛みつき連打、尻尾、冷気のブレス。', hardDesc: '【ハード】HP35%で「氷河の獣王」に進化。巨大化し、氷の雪崩と巨大な冷気の波。', formName: { 3: '氷河の獣王 ヴェルン' },
     hp: 3700, theme: 'frost', rig: 'beast', P0: BP0, atk: ATK_V,
-    build: () => addVernEvo(buildBeast({})), walk: [4.0, 5.0, 5.6], bodyR: 2.6, pmax: [440, 540, 620], critDist: 6.8, novaCol: 0x9ad8ff, speed: [1, 1.1, 1.15], evoScale: 1.28,
+    build: () => addVernEvo(buildBeast({})), walk: [4.0, 5.0, 5.6], bodyR: 2.6, pmax: [660, 810, 930], critDist: 6.8, novaCol: 0x9ad8ff, speed: [1, 1.1, 1.15], evoScale: 1.28,
     chain: { bite: ['claw', 'tail', 'maul'], claw: ['bite', 'tail'], tail: ['pounce', 'bite', 'hop'], hop: ['bite', 'pounce', 'breath'], stalk: ['pounce', 'bite', 'breath', 'maul'], pounce: ['claw', 'tail', 'maul'], maul: ['tail', 'hop'], frenzy: ['tail'] }, chainP: [.5, .7],
     phases: { normal: [{ at: .5, atk: 'roar' }], hard: [{ at: .65, atk: 'roar' }, { at: .35, atk: 'glacier' }] },
     ai(c) { const o = []; if (c.behind && c.d < 9) o.push('tail', 'tail', 'hop');
