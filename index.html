@@ -684,72 +684,202 @@ function setupEquipPanel(el, sfx) {
 }
 const eqKey = () => EQ.w + ',' + EQ.s + ',' + EQ.a;
 
-/* ---------------- knight model ---------------- */
+/* ---------------- knight model (関節つき骨組み) ---------------- */
 const COLORS = [0x8a2a20, 0x2a5a8a, 0x3a7a3a, 0x8a6a20, 0x6a3a8a, 0x2a7a7a, 0x9a4a6a, 0x5a5a5a];
+// pose params: tw 胴ひねり / ln 前傾 / cr 沈み込み / sd 踏み込み / r* 右腕(肩x,z 肘e 手首wx,wz) / l* 左腕 / hd 頭
+const KP0 = { tw: 0, ln: .05, cr: 0, sd: 0, rx: -.35, rz: -.12, re: -.75, wx: 1.3, wz: 0, lx: -.25, lz: .12, le: -.6, hd: 0, sh: 0 };
+const IDLE = {
+  slash: { rx: -.35, rz: -.15, re: -.8, wx: 1.35 },
+  thrust: { rx: -.45, rz: -.2, re: -.9, wx: 1.25, tw: -.15 },
+  smash: { rx: -.55, rz: .1, re: -.5, wx: 1.65, lx: -.55, lz: -.55, le: -.5, tw: -.2 },
+};
+// 1撃 = w(振りかぶり) → h(溜め) → s(振り抜き) → f(残心)
+const MOVES = {
+  slash: {
+    light: [
+      { w: { tw: -1.0, ln: -.05, rx: -2.5, rz: -.75, re: -1.35, wx: .3, lx: -.7, lz: .35, sd: .35, cr: .1 },
+        m: { tw: -.1, ln: .15, rx: -1.9, rz: -.2, re: -.45, wx: .4, sd: .5, cr: .2 },
+        s: { tw: .8, ln: .25, rx: -.85, rz: .55, re: -.15, wx: 1.0, lx: -.4, lz: .5, sd: .55, cr: .28 },
+        f: { tw: .85, ln: .2, rx: -.6, rz: .6, re: -.35, wx: 1.3, sd: .45, cr: .2 } },
+      { w: { tw: .95, ln: 0, rx: -1.3, rz: .95, re: -1.55, wx: 1.1, lx: -.4, lz: .5, sd: .3, cr: .15 },
+        m: { tw: .1, ln: .12, rx: -1.45, rz: .1, re: -.5, wx: 1.35, sd: .45, cr: .2 },
+        s: { tw: -.9, ln: .15, rx: -1.45, rz: -1.15, re: -.1, wx: 1.5, lx: -.6, lz: .2, sd: .5, cr: .25 },
+        f: { tw: -.95, ln: .12, rx: -1.15, rz: -1.2, re: -.3, wx: 1.4, sd: .4, cr: .2 } },
+      { w: { tw: -.7, ln: .2, rx: -.15, rz: -.55, re: -.25, wx: 1.9, lx: -.8, lz: .3, sd: .3, cr: .35 },
+        m: { tw: 0, ln: .1, rx: -1.3, rz: -.3, re: -.2, wx: 1.2, sd: .45, cr: .25 },
+        s: { tw: .7, ln: -.05, rx: -2.6, rz: .35, re: -.35, wx: .5, lx: -.5, lz: .4, sd: .55, cr: .1 },
+        f: { tw: .75, ln: 0, rx: -2.4, rz: .35, re: -.5, wx: .6, sd: .45, cr: .1 } },
+    ],
+    heavy: { w: { tw: -.35, ln: -.2, rx: -3.0, rz: -.25, re: -1.7, wx: 1.35, lx: -1.0, lz: .3, sd: .25, cr: .05, hd: -.1 },
+      h: { tw: -.4, ln: -.25, rx: -3.1, rz: -.25, re: -1.8, wx: 1.45, lx: -1.0, lz: .3, sd: .25, cr: .1, hd: -.15 },
+      m: { tw: -.1, ln: .2, rx: -2.0, rz: -.1, re: -.4, wx: .5, sd: .6, cr: .3 },
+      s: { tw: .1, ln: .5, rx: -1.0, rz: .05, re: -.1, wx: 1.25, lx: -.5, lz: .5, sd: .75, cr: .5, hd: .1 },
+      f: { tw: .1, ln: .42, rx: -.85, rz: .05, re: -.2, wx: 1.45, sd: .65, cr: .42 } },
+  },
+  thrust: {
+    light: [
+      { w: { tw: -.55, ln: -.05, rx: -.55, rz: -.25, re: -1.95, wx: 2.45, lx: -.9, lz: .2, le: -1.0, sd: .25, cr: .15 },
+        s: { tw: .35, ln: .32, rx: -1.5, rz: -.05, re: -.05, wx: 1.55, lx: -.3, lz: .45, le: -.4, sd: .8, cr: .3 },
+        f: { tw: .3, ln: .25, rx: -1.4, rz: -.05, re: -.2, wx: 1.6, sd: .7, cr: .25 } },
+      { w: { tw: -.7, ln: 0, rx: -.4, rz: -.35, re: -2.0, wx: 2.4, lx: -1.0, lz: .2, le: -1.1, sd: .2, cr: .2 },
+        s: { tw: .4, ln: .35, rx: -1.55, rz: .05, re: 0, wx: 1.55, lx: -.3, lz: .5, sd: .85, cr: .32 },
+        f: { tw: .35, ln: .28, rx: -1.45, rz: 0, re: -.15, wx: 1.6, sd: .7, cr: .28 } },
+    ],
+    heavy: { w: { tw: -.9, ln: -.15, rx: -.3, rz: -.4, re: -2.1, wx: 2.4, lx: -1.2, lz: .3, le: -1.2, sd: .1, cr: .45 },
+      h: { tw: -1.0, ln: -.18, rx: -.25, rz: -.45, re: -2.15, wx: 2.4, sd: .1, cr: .5 },
+      s: { tw: .45, ln: .45, rx: -1.6, rz: .05, re: 0, wx: 1.6, lx: -.2, lz: .6, sd: 1.0, cr: .4 },
+      f: { tw: .4, ln: .38, rx: -1.5, rz: .05, re: -.1, wx: 1.6, sd: .9, cr: .35 } },
+  },
+  smash: {
+    light: [
+      { w: { tw: -1.0, ln: -.05, rx: -2.6, rz: -.6, re: -1.3, wx: .35, lx: -2.5, lz: -.9, le: -1.3, sd: .3, cr: .1 },
+        m: { tw: -.1, ln: .2, rx: -1.8, rz: -.15, re: -.4, wx: .5, lx: -1.8, lz: -.6, le: -.4, sd: .5, cr: .25 },
+        s: { tw: .75, ln: .35, rx: -.8, rz: .35, re: -.1, wx: 1.1, lx: -.8, lz: -.15, le: -.1, sd: .6, cr: .4 },
+        f: { tw: .8, ln: .3, rx: -.6, rz: .4, re: -.25, wx: 1.4, lx: -.6, lz: -.1, le: -.25, sd: .5, cr: .35 } },
+      { w: { tw: .9, ln: 0, rx: -1.2, rz: .8, re: -1.4, wx: 1.1, lx: -1.2, lz: -.1, le: -1.4, sd: .3, cr: .15 },
+        m: { tw: .1, ln: .15, rx: -1.45, rz: .0, re: -.5, wx: 1.35, lx: -1.45, lz: -.7, le: -.5, sd: .45, cr: .25 },
+        s: { tw: -.85, ln: .2, rx: -1.4, rz: -1.0, re: -.1, wx: 1.5, lx: -1.4, lz: -1.4, le: -.1, sd: .55, cr: .3 },
+        f: { tw: -.9, ln: .15, rx: -1.1, rz: -1.1, re: -.3, wx: 1.5, lx: -1.1, lz: -1.4, le: -.3, sd: .45, cr: .25 } },
+    ],
+    heavy: { w: { tw: -.3, ln: -.25, rx: -3.0, rz: -.3, re: -1.6, wx: 1.3, lx: -3.0, lz: -.75, le: -1.6, sd: .3, cr: .05, hd: -.15 },
+      h: { tw: -.35, ln: -.3, rx: -3.1, rz: -.3, re: -1.75, wx: 1.4, lx: -3.1, lz: -.75, le: -1.75, sd: .3, cr: .1, hd: -.2 },
+      m: { tw: -.1, ln: .2, rx: -2.0, rz: -.15, re: -.4, wx: .5, lx: -2.0, lz: -.6, le: -.4, sd: .6, cr: .3 },
+      s: { tw: .05, ln: .6, rx: -.95, rz: 0, re: -.05, wx: 1.35, lx: -.95, lz: -.45, le: -.05, sd: .8, cr: .6, hd: .15 },
+      f: { tw: .05, ln: .55, rx: -.85, rz: 0, re: -.1, wx: 1.55, lx: -.85, lz: -.45, le: -.1, sd: .75, cr: .55 } },
+  },
+};
+const CRIT = { w: { tw: -.6, ln: 0, rx: -.9, rz: -.3, re: -2.0, wx: 2.5, lx: -1.1, lz: .3, sd: .3, cr: .2 },
+  s: { tw: .35, ln: .5, rx: -1.6, rz: 0, re: -.05, wx: 1.6, lx: -.4, lz: .5, sd: .9, cr: .35 } };
+const POSE_GUARD = { lx: -1.05, lz: -.3, le: -1.35, ln: .05, cr: .12, sd: .25, tw: .15 };
+const POSE_GUARD2 = { rx: -1.0, rz: .5, re: -1.3, wx: 1.25, wz: .7, lx: -1.0, lz: -.55, le: -1.3, cr: .15, sd: .25, tw: .2 };
+function blendPose(o, p, k) { for (const key in p) o[key] = lerp(o[key], p[key], k); return o; }
+function moveKeys(mv, d, idle) {
+  const I = Object.assign({}, KP0, idle), W = Object.assign({}, I, mv.w), H = Object.assign({}, W, mv.h || {}), S = Object.assign({}, I, mv.s), F = Object.assign({}, S, mv.f);
+  const k = [[0, I], [d.t0 * .7, W], [d.t0, H]];
+  if (mv.m) k.push([(d.t0 + d.t1) / 2, Object.assign({}, I, mv.m)]);
+  k.push([d.t1, S], [d.t1 + (d.dur - d.t1) * .45, F], [d.dur, I]);
+  return k;
+}
+function samplePose(keys, t) {
+  if (t >= keys[keys.length - 1][0]) return keys[keys.length - 1][1];
+  for (let i = 0; i < keys.length - 1; i++) if (t < keys[i + 1][0]) { const a = keys[i], b = keys[i + 1], u = clamp((t - a[0]) / Math.max(1e-4, b[0] - a[0]), 0, 1), e = ss(u), o = {}; for (const key in KP0) o[key] = lerp(a[1][key], b[1][key], e); return o; }
+  return keys[0][1];
+}
+const _mkCache = new Map();
+function moveKeysCached(wk, act, combo) {
+  const key = wk + act + combo; let k = _mkCache.get(key); if (k) return k;
+  const W = WEAPONS[wk], set = MOVES[W.style], d = act === 'light' ? W.lt : W.hv;
+  const mv = act === 'light' ? set.light[combo % set.light.length] : set.heavy;
+  k = moveKeys(mv, d, IDLE[W.style]); _mkCache.set(key, k); return k;
+}
+const CRIT_KEYS = (() => { const I = Object.assign({}, KP0, IDLE.slash), W = Object.assign({}, I, CRIT.w), S = Object.assign({}, I, CRIT.s); return [[0, I], [.55, W], [.78, S], [1.25, S], [1.45, Object.assign({}, W, { ln: .2 })], [1.8, I]]; })();
+
 function buildKnight(color, eqs) {
   const [w, s, a] = (eqs || 'sword,kite,medium').split(',');
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
   const armor = new THREE.MeshStandardMaterial({ color: a === 'light' ? 0x5a4a3a : a === 'heavy' ? 0x7a7672 : 0x6a6460, metalness: a === 'light' ? .1 : .7, roughness: a === 'light' ? .9 : .45 });
   const tab = new THREE.MeshStandardMaterial({ color, roughness: .9, side: THREE.DoubleSide });
-  const bulk = a === 'heavy' ? 1.18 : a === 'light' ? .92 : 1;
-  mesh(new THREE.CylinderGeometry(.3 * bulk, .26 * bulk, .7, 8), armor, body, 0, 1.25, 0);
-  mesh(new THREE.CylinderGeometry(.28 * bulk, .32 * bulk, .3, 8), M.leather, body, 0, .88, 0);
-  mesh(new THREE.BoxGeometry(.42, .62, .06), tab, body, 0, 1.0, .25 * bulk);
-  const head = new THREE.Group(); body.add(head); head.position.y = 1.78;
-  if (a === 'light') { mesh(new THREE.SphereGeometry(.18, 10, 8), M.leather, head); const hood = mesh(new THREE.ConeGeometry(.24, .45, 10, 1, true), tab, head, 0, .08, -.03); hood.rotation.x = -.15; }
-  else { mesh(new THREE.CylinderGeometry(.16, .17, .3, 10), armor, head); mesh(new THREE.BoxGeometry(.22, .03, .05), new THREE.MeshBasicMaterial({ color: 0x111111 }), head, 0, .02, .16); mesh(new THREE.ConeGeometry(a === 'heavy' ? .08 : .05, a === 'heavy' ? .45 : .3, 5), tab, head, 0, .27, -.05); }
-  if (a === 'heavy') { mesh(new THREE.BoxGeometry(.7, .14, .44), armor, body, 0, 1.55, 0); for (let i = 0; i < 6; i++) { const p = mesh(new THREE.BoxGeometry(.18, .36, .05), armor, body, Math.sin(i / 6 * 6.28) * .32, .72, Math.cos(i / 6 * 6.28) * .32); p.rotation.y = i / 6 * 6.28; } }
-  const cape = mesh(new THREE.PlaneGeometry(.55, a === 'light' ? 1.2 : 1.0).translate(0, -.5, 0), tab, body, 0, 1.55, -.28 * bulk); cape.rotation.x = .12;
-  if (a !== 'light') for (const sd of [-1, 1]) mesh(new THREE.SphereGeometry(.15 * bulk, 8, 6), armor, body, sd * .33 * bulk, 1.5, 0).scale.y = .7;
+  const bulk = a === 'heavy' ? 1.15 : a === 'light' ? .93 : 1;
+  const hips = new THREE.Group(); body.add(hips); hips.position.y = .95;
+  mesh(new THREE.CylinderGeometry(.24 * bulk, .27 * bulk, .26, 8), M.leather, hips, 0, -.02, 0);
+  // legs
   const legs = [];
-  for (const sd of [-1, 1]) { const l = new THREE.Group(); body.add(l); l.position.set(sd * .13, .8, 0); mesh(new THREE.CylinderGeometry(.09 * bulk, .07 * bulk, .8, 6), armor, l, 0, -.4, 0); mesh(new THREE.BoxGeometry(.13, .1, .26), M.leather, l, 0, -.78, .05); legs.push(l); }
-  const ra = new THREE.Group(); body.add(ra); ra.position.set(-.36 * bulk, 1.45, 0);
-  mesh(new THREE.CylinderGeometry(.07, .06, .6, 6), armor, ra, 0, -.3, 0);
-  const sw = new THREE.Group(); ra.add(sw); sw.position.y = -.6; sw.rotation.x = Math.PI / 2;
-  if (w === 'sword') { mesh(new THREE.BoxGeometry(.06, 1.1, .02).translate(0, -.65, 0), M.steel, sw); mesh(new THREE.BoxGeometry(.26, .04, .05), M.dark, sw, 0, -.08, 0); mesh(new THREE.CylinderGeometry(.025, .025, .18, 5), M.leather, sw, 0, .04, 0); }
-  else if (w === 'katana') { for (let i = 0; i < 4; i++) { const b = mesh(new THREE.BoxGeometry(.035, .3, .015), M.steel, sw, 0, -.25 - i * .29, -i * i * .012); b.rotation.x = -i * .05; } mesh(new THREE.CylinderGeometry(.07, .07, .02, 10), M.gold, sw, 0, -.08, 0); mesh(new THREE.CylinderGeometry(.022, .022, .28, 5), M.leather, sw, 0, .08, 0); }
-  else if (w === 'great') { mesh(new THREE.BoxGeometry(.16, 1.7, .03).translate(0, -1.0, 0), M.steel, sw); mesh(new THREE.BoxGeometry(.4, .06, .08), M.dark, sw, 0, -.1, 0); mesh(new THREE.CylinderGeometry(.03, .03, .35, 5), M.leather, sw, 0, .1, 0); }
-  else if (w === 'spear') { mesh(new THREE.CylinderGeometry(.025, .025, 2.4, 6), M.wood, sw, 0, -.6, 0); mesh(new THREE.ConeGeometry(.05, .35, 6), M.steel, sw, 0, -1.95, 0).rotation.x = Math.PI; }
-  else if (w === 'hammer') { mesh(new THREE.CylinderGeometry(.03, .03, 1.3, 6), M.wood, sw, 0, -.5, 0); mesh(new THREE.BoxGeometry(.28, .3, .5), M.dark, sw, 0, -1.15, 0); }
-  const la = new THREE.Group(); body.add(la); la.position.set(.36 * bulk, 1.45, 0);
-  mesh(new THREE.CylinderGeometry(.07, .06, .6, 6), armor, la, 0, -.3, 0);
-  const shg = new THREE.Group(); la.add(shg); shg.position.set(.08, -.5, .1);
-  if (s === 'buckler') { const sh = mesh(new THREE.CylinderGeometry(.2, .2, .04, 14), M.dark, shg); sh.rotation.z = Math.PI / 2; mesh(new THREE.SphereGeometry(.06, 8, 6), M.gold, shg, .03, 0, 0); }
-  else if (s === 'kite') { const sh = mesh(new THREE.BoxGeometry(.05, .62, .42), M.dark, shg); const e = mesh(new THREE.BoxGeometry(.06, .3, .16), tab, shg, .01, .05, 0); }
-  else if (s === 'tower') { shg.position.set(.1, -.4, .12); mesh(new THREE.BoxGeometry(.07, 1.25, .62), M.dark, shg, 0, -.15, 0); mesh(new THREE.BoxGeometry(.08, .9, .12), tab, shg, .01, -.1, 0); }
+  for (const sd of [-1, 1]) {
+    const th = new THREE.Group(); hips.add(th); th.position.set(sd * .12, -.08, 0);
+    mesh(new THREE.CylinderGeometry(.09 * bulk, .075 * bulk, .44, 7), armor, th, 0, -.22, 0);
+    const kn = new THREE.Group(); th.add(kn); kn.position.y = -.44;
+    mesh(new THREE.SphereGeometry(.075 * bulk, 7, 5), armor, kn);
+    mesh(new THREE.CylinderGeometry(.075 * bulk, .06 * bulk, .4, 7), armor, kn, 0, -.2, 0);
+    mesh(new THREE.BoxGeometry(.12, .08, .25), M.leather, kn, 0, -.41, .05);
+    legs.push({ th, kn });
+  }
+  if (a === 'heavy') for (let i = 0; i < 7; i++) { const p = mesh(new THREE.BoxGeometry(.17, .34, .04), armor, hips, Math.sin(i / 7 * 6.28) * .29, -.2, Math.cos(i / 7 * 6.28) * .29); p.rotation.y = i / 7 * 6.28; p.rotation.x = .12; }
+  // torso
+  const torso = new THREE.Group(); hips.add(torso); torso.position.y = .08;
+  const chest = mesh(new THREE.CylinderGeometry(.29 * bulk, .23 * bulk, .58, 9), armor, torso, 0, .3, 0); chest.scale.z = .78;
+  mesh(new THREE.BoxGeometry(.38, .5, .04), tab, torso, 0, .02, .2 * bulk);
+  const head = new THREE.Group(); torso.add(head); head.position.y = .72;
+  if (a === 'light') { mesh(new THREE.SphereGeometry(.15, 10, 8), M.leather, head); const hood = mesh(new THREE.ConeGeometry(.21, .42, 10, 1, true), tab, head, 0, .07, -.03); hood.rotation.x = -.15; }
+  else { mesh(new THREE.CylinderGeometry(.14, .15, .28, 10), armor, head); mesh(new THREE.BoxGeometry(.2, .025, .04), new THREE.MeshBasicMaterial({ color: 0x111111 }), head, 0, .02, .14); mesh(new THREE.ConeGeometry(a === 'heavy' ? .07 : .045, a === 'heavy' ? .42 : .28, 5), tab, head, 0, .26, -.05); }
+  const cape = mesh(new THREE.PlaneGeometry(.5, a === 'light' ? 1.15 : .95, 1, 4).translate(0, -.47, 0), tab, torso, 0, .58, -.25 * bulk); cape.rotation.x = .12;
+  // arms
+  function arm(sd) {
+    const sh = new THREE.Group(); torso.add(sh); sh.position.set(sd * .33 * bulk, .52, 0);
+    if (a !== 'light') mesh(new THREE.SphereGeometry(.13 * bulk, 8, 6), armor, sh, sd * .02, .03, 0).scale.y = .75;
+    mesh(new THREE.CylinderGeometry(.065 * bulk, .055 * bulk, .3, 6), armor, sh, 0, -.15, 0);
+    const el = new THREE.Group(); sh.add(el); el.position.y = -.3;
+    mesh(new THREE.CylinderGeometry(.058 * bulk, .05 * bulk, .27, 6), armor, el, 0, -.14, 0);
+    const hand = new THREE.Group(); el.add(hand); hand.position.y = -.3;
+    mesh(new THREE.BoxGeometry(.08, .09, .08), M.leather, hand);
+    return { sh, el, hand };
+  }
+  const R = arm(-1), L = arm(1);
+  // weapon: blade along +Z from the fist
+  const wp = new THREE.Group(); R.hand.add(wp);
+  if (w === 'sword') { mesh(new THREE.BoxGeometry(.055, .018, 1.0).translate(0, 0, .62), M.steel, wp); mesh(new THREE.BoxGeometry(.24, .04, .045), M.dark, wp, 0, 0, .1); mesh(new THREE.CylinderGeometry(.022, .022, .17, 5), M.leather, wp, 0, 0, -.01).rotation.x = Math.PI / 2; mesh(new THREE.SphereGeometry(.035, 6, 5), M.dark, wp, 0, 0, -.1); }
+  else if (w === 'katana') { for (let i = 0; i < 5; i++) { const b = mesh(new THREE.BoxGeometry(.032, .012, .23), M.steel, wp, 0, i * i * .006, .2 + i * .22); b.rotation.x = -i * .03; } mesh(new THREE.CylinderGeometry(.06, .06, .02, 10), M.gold, wp, 0, 0, .07).rotation.x = Math.PI / 2; mesh(new THREE.CylinderGeometry(.02, .02, .26, 5), M.leather, wp, 0, 0, -.06).rotation.x = Math.PI / 2; }
+  else if (w === 'great') { mesh(new THREE.BoxGeometry(.15, .03, 1.55).translate(0, 0, .95), M.steel, wp); mesh(new THREE.BoxGeometry(.38, .06, .08), M.dark, wp, 0, 0, .14); mesh(new THREE.CylinderGeometry(.028, .028, .4, 5), M.leather, wp, 0, 0, -.06).rotation.x = Math.PI / 2; }
+  else if (w === 'spear') { mesh(new THREE.CylinderGeometry(.022, .022, 2.3, 6), M.wood, wp, 0, 0, .45).rotation.x = Math.PI / 2; mesh(new THREE.ConeGeometry(.045, .32, 6), M.steel, wp, 0, 0, 1.75).rotation.x = Math.PI / 2; }
+  else if (w === 'hammer') { mesh(new THREE.CylinderGeometry(.028, .028, 1.25, 6), M.wood, wp, 0, 0, .38).rotation.x = Math.PI / 2; mesh(new THREE.BoxGeometry(.26, .28, .44), M.dark, wp, 0, 0, 1.0); }
+  // shield (orientation solved each frame to face forward)
+  const shg = new THREE.Group(); L.el.add(shg); shg.position.set(.05, -.16, 0);
+  if (s === 'buckler') { mesh(new THREE.CylinderGeometry(.19, .19, .035, 14), M.dark, shg, 0, 0, .05).rotation.x = Math.PI / 2; mesh(new THREE.SphereGeometry(.055, 8, 6), M.gold, shg, 0, 0, .08); }
+  else if (s === 'kite') { mesh(new THREE.BoxGeometry(.42, .6, .045), M.dark, shg, 0, -.05, .06); mesh(new THREE.BoxGeometry(.15, .3, .05), tab, shg, 0, 0, .07); }
+  else if (s === 'tower') { mesh(new THREE.BoxGeometry(.6, 1.2, .06), M.dark, shg, 0, -.22, .07); mesh(new THREE.BoxGeometry(.12, .86, .065), tab, shg, 0, -.18, .075); }
   g.traverse(o => { if (o.isMesh) o.castShadow = true; });
   scene.add(g);
-  return { g, body, legs, ra, la, sw, cape, walk: 0, eq: eqs, w, s };
+  return { g, body, hips, torso, head, legs, R, L, wp, shg, cape, walk: 0, eq: eqs, w, s, pose: Object.assign({}, KP0, IDLE[(WEAPONS[w] || WEAPONS.sword).style]), hasShield: s !== 'none' };
 }
+const _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _qe = new THREE.Euler();
 function animKnight(K, st, dt) {
-  K.walk += dt * st.spd * 2.2;
-  const sw = Math.sin(K.walk) * Math.min(1, st.spd / 4) * .7;
-  K.legs[0].rotation.x = sw; K.legs[1].rotation.x = -sw;
-  K.body.position.set(0, Math.abs(Math.cos(K.walk)) * .05 * Math.min(1, st.spd / 4), 0);
-  K.body.rotation.set(0, 0, 0);
-  const W = WEAPONS[K.w] || WEAPONS.sword, style = W.style;
-  let rx = -.5 + sw * -.3, rz = .1, lx = -.6, lz = -.1, bodyRx = 0, sy = 0, swx = Math.PI / 2;
-  if (style === 'thrust') { rx = -.9; swx = Math.PI / 2 + .3; }
-  const t = st.at, act = st.act;
-  if (st.guard) { if (K.s !== 'none') { lx = -1.35; lz = -.5; } else { rx = -1.3; rz = .9; } }
-  if (act === 'light' || act === 'heavy') {
-    const d = act === 'light' ? W.lt : W.hv, u = clamp((t - d.t0 + .12) / (d.t1 - d.t0 + .2), 0, 1), pre = clamp(t / Math.max(.01, d.t0 - .05), 0, 1);
-    const alt = st.combo % 2 ? -1 : 1;
-    if (style === 'thrust') { rx = lerp(lerp(-.9, -.6, pre), -1.57, ss(u)); bodyRx = .25 * ss(u) - .1 * pre * (1 - u); sy = -.3 * pre * (1 - u); swx = Math.PI / 2 + lerp(.3, 0, u); }
-    else if (style === 'smash' || act === 'heavy') { rx = u > 0 ? lerp(-3.0, -.7, ss(u)) : lerp(-.5, -3.0, ss(pre)); bodyRx = u > 0 ? .35 * (1 - clamp((t - d.t1) / .4, 0, 1)) : -.15 * pre; }
-    else { rx = -1.4; rz = lerp(1.2 * alt, -1.0 * alt, ss(u)); sy = lerp(.5 * alt, -.6 * alt, ss(u)); }
+  const W = WEAPONS[K.w] || WEAPONS.sword, style = W.style, t = st.at, act = st.act;
+  const I = Object.assign({}, KP0, IDLE[style]);
+  let target = I, snap = false, parryOut = 0;
+  if (act === 'light' || act === 'heavy') { target = samplePose(moveKeysCached(K.w, act, act === 'light' ? st.combo : 0), t); snap = true; }
+  else if (act === 'crit') { target = samplePose(CRIT_KEYS, t); snap = true; }
+  else {
+    target = Object.assign({}, I);
+    if (st.guard || act === 'block') blendPose(target, K.hasShield ? POSE_GUARD : POSE_GUARD2, 1);
+    if (act === 'block') { target.ln -= .2 * (1 - t / .35); target.cr += .1; }
+    else if (act === 'parry') { const u = clamp(t / .32, 0, 1), e = Math.sin(u * Math.PI); blendPose(target, { lx: -1.25, lz: 1.1, le: -.5, tw: .45, sd: .3, cr: .15 }, e); parryOut = e; }
+    else if (act === 'heal') blendPose(target, { lx: -1.7, lz: -.35, le: -2.1, hd: -.25, ln: -.05 }, clamp(t / .3, 0, 1) * clamp((1.3 - t) / .25, 0, 1));
+    else if (act === 'hurt' || act === 'gbreak') { const D = act === 'gbreak' ? 1.1 : .5, e = 1 - clamp(t / D, 0, 1); blendPose(target, { ln: -.35, tw: .25, hd: -.3, lx: act === 'gbreak' ? .3 : -.6, lz: act === 'gbreak' ? .9 : .3, rx: -.1, rz: -.6, cr: .2 }, e); }
+    else if (act === 'revive') blendPose(target, { ln: .6, cr: .7, rx: -1.2, rz: .2, re: -.3, lx: -1.2, lz: -.2, le: -.3, hd: .3 }, 1);
   }
-  else if (act === 'roll') { const u = clamp(t / st.rollDur, 0, 1); bodyRx = u * Math.PI * 2; const pv = .7; K.body.position.y = pv - pv * Math.cos(bodyRx) + Math.sin(u * Math.PI) * .1; K.body.position.z = -pv * Math.sin(bodyRx); }
-  else if (act === 'heal') { lx = -1.8; lz = -.6; }
-  else if (act === 'hurt' || act === 'gbreak') { bodyRx = -.3 * (1 - t / (act === 'gbreak' ? 1.1 : .5)); lx = act === 'gbreak' ? .3 : lx; }
-  else if (act === 'block') { lx = -1.35; lz = -.5; bodyRx = -.15 * (1 - t / .35); if (K.s === 'none') { rx = -1.3; rz = .9; lx = -.6; } }
-  else if (act === 'parry') { const u = clamp(t / .35, 0, 1); lx = -1.3; lz = lerp(-.1, -1.6, Math.sin(u * Math.PI)); sy = -.3 * Math.sin(u * Math.PI); }
-  else if (act === 'crit') { const u = clamp(t / 1.8, 0, 1); rx = u < .4 ? lerp(-.5, -1.2, u / .4) : u < .5 ? -1.6 : lerp(-1.6, -.6, (u - .5) / .5); bodyRx = u > .38 && u < .7 ? .4 : 0; swx = Math.PI / 2; }
-  else if (act === 'revive') { bodyRx = .5; rx = -1.2; lx = -1.2; }
-  if (st.dn) { K.body.rotation.x = -Math.PI / 2; K.body.position.set(0, .25, -.9); rx = -.2; lx = -.2; }
-  else K.body.rotation.x = bodyRx;
-  K.body.rotation.y = sy;
-  K.ra.rotation.set(rx, 0, rz); K.la.rotation.set(lx, 0, lz); K.sw.rotation.x = swx;
+  // smooth toward target (attacks are sampled exactly so they stay crisp)
+  const P = K.pose, k = snap ? 1 : Math.min(1, dt * 14);
+  for (const key in KP0) P[key] = lerp(P[key], target[key], k);
+  // locomotion
+  const mvAmt = (act === 'light' || act === 'heavy' || act === 'crit') ? .25 : 1;
+  K.walk += dt * st.spd * 2.4;
+  const sp = Math.min(1, st.spd / 4.5) * mvAmt, s = Math.sin(K.walk) * sp, c = Math.cos(K.walk) * sp;
+  // body root (roll / down)
+  K.body.position.set(0, 0, 0); K.body.rotation.set(0, 0, 0);
+  if (act === 'roll') { const u = clamp(t / st.rollDur, 0, 1), a = ss(u) * Math.PI * 2, pv = .55; K.body.rotation.x = a; K.body.position.y = pv - pv * Math.cos(a) - Math.sin(u * Math.PI) * .25; K.body.position.z = -pv * Math.sin(a); P.cr = lerp(P.cr, .9, Math.min(1, dt * 20)); P.ln = lerp(P.ln, .6, Math.min(1, dt * 20)); }
+  if (st.dn) { K.body.rotation.x = -Math.PI / 2; K.body.position.set(0, .22, -.9); }
+  // hips / legs
+  const cr = P.cr, sd = P.sd;
+  K.hips.position.y = .95 - cr * .22 + Math.abs(c) * .04;
+  K.hips.rotation.set(0, -P.tw * .3, 0);
+  const [LL, RL] = [K.legs[1], K.legs[0]]; // legs[0] = right (-X)
+  LL.th.rotation.x = -cr * .9 - sd * .55 + s * .7; LL.kn.rotation.x = cr * 1.6 + sd * .3 + Math.max(0, -s) * 1.0;
+  RL.th.rotation.x = -cr * .9 + sd * .45 - s * .7; RL.kn.rotation.x = cr * 1.6 + sd * .5 + Math.max(0, s) * 1.0;
+  // torso / head
+  K.torso.rotation.set(P.ln + Math.abs(s) * .03, P.tw * .7, 0);
+  K.head.rotation.set(P.hd - P.ln * .5, -P.tw * .55, 0);
+  // arms (walk sway when idle)
+  const sway = act ? 0 : s * .35;
+  K.R.sh.rotation.set(P.rx - sway, 0, P.rz); K.R.el.rotation.x = P.re; K.R.hand.rotation.set(P.wx, 0, P.wz);
+  K.L.sh.rotation.set(P.lx + sway, 0, P.lz); K.L.el.rotation.x = P.le;
+  K.cape.rotation.x = .12 + st.spd * .06 + Math.max(0, P.ln) * .5;
+  // shield faces forward (plus outward flick on parry)
+  if (K.hasShield) {
+    K.g.updateMatrixWorld(true);
+    K.L.el.getWorldQuaternion(_q1).invert();
+    K.torso.getWorldQuaternion(_q2);
+    _qe.set(-.05 - P.ln * .5, .25 + parryOut * 1.1, 0); _q2.multiply(new THREE.Quaternion().setFromEuler(_qe));
+    K.shg.quaternion.copy(_q1.multiply(_q2));
+  }
 }
 
 /* ---------------- FX ---------------- */
@@ -1127,7 +1257,9 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 
 /* ---------------- camera ---------------- */
 const camPos = new THREE.Vector3(0, 5, 26), camLook = new THREE.Vector3();
+let CAMO = null;
 function updateCam(dt) {
+  if (CAMO) { const a = ME.yaw + CAMO[0]; camera.position.set(ME.x + Math.sin(a) * CAMO[1], CAMO[2], ME.z + Math.cos(a) * CAMO[1]); camera.lookAt(ME.x, 1.1, ME.z); return; }
   const head = new THREE.Vector3(ME.x, 1.7, ME.z);
   if (lockOn && B.hp > 0) {
     _p.copy(BJ.lockOff); BJ.lockObj.localToWorld(_p);
@@ -1245,7 +1377,7 @@ requestAnimationFrame(loop);
 window.__ac = {
   B, ME, BOSSES, BOT, get BD() { return BD; }, get BJ() { return BJ; }, get ST() { return ST; }, get END() { return END; }, get FIGHT() { return FIGHT; }, OTHERS, NET,
   sim(n = 60, dt = 1 / 60) { for (let i = 0; i < n; i++) frame(dt); }, start(a) { startAttack(a, bossTargets()[0]); }, begin, unpause() { paused = false; },
-  setBoss(id) { wantBoss = id; B.rd++; resetRound(); }, equip(w, s, a) { EQ = { w, s, a }; calcStats(); rebuildMe(); }, tryAct, render() { renderer.render(scene, camera); },
+  setBoss(id) { wantBoss = id; B.rd++; resetRound(); }, equip(w, s, a) { EQ = { w, s, a }; calcStats(); rebuildMe(); }, tryAct, render() { renderer.render(scene, camera); }, cam(a, d, h) { CAMO = a === null ? null : [a, d, h]; }, KME: () => KME,
 };
 </script>
 </body>
