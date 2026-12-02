@@ -65,7 +65,7 @@ button:hover{background:rgba(180,120,60,.18);border-color:#c9a46a}
   <div id="msg"></div><div id="sub"></div>
   <div id="prompt"></div>
   <div id="room"></div>
-  <div id="help">WASD 移動 / マウス 視点 / 左クリック 攻撃 / Shift+左クリック 強攻撃<br>右クリック長押し ガード / F パリィ / Space 回避（長押しでダッシュ）<br>Q ロックオン / R 回復 / E 蘇生 / Esc メニュー</div>
+  <div id="help">WASD 移動 / マウス 視点 / 左クリック 攻撃 / Shift+左クリック 強攻撃<br>右クリック or G 長押し ガード / F パリィ / Space 回避（長押しでダッシュ）<br>Q ロックオン / R 回復 / E 蘇生 / Esc メニュー</div>
 </div>
 <div id="menu" class="screen">
   <h1>灰燼の巨像</h1>
@@ -1175,7 +1175,7 @@ function updateMe(dt) {
   else if (d && ME.queued && ME.at > d.t1 + .12) { if (a === 'light') ME.lastLightEnd = perfT; const q = ME.queued; ME.act = ''; startAct(q); }
   else if (a === 'block' && ME.queued && ME.at > .2) { const q = ME.queued; ME.act = ''; startAct(q); }
   // guard state
-  const wantGuard = (mouseR || BOT.guard) && ME.st > -5;
+  const wantGuard = !!(mouseR || keys.KeyG || BOT.guard) && ME.st > -5;
   ME.guard = wantGuard && (!ME.act || ME.act === 'block' || (ST.W.guardAtk && ME.act === 'light'));
   // movement
   const mv = moveInput(); let tx = 0, tz = 0;
