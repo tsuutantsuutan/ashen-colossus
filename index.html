@@ -435,6 +435,7 @@ const ATK_G = {
     hits: [{ t0: 1.0, t1: 1.15, s: 'circ', x: 0, z: 0, r: 9, dmg: 10, kb: 16 }], fx: [[.6, 'roar'], [1.0, 'impact', 0, 0, 9], [1.0, 'phase']], toPh: 2 },
   rebirth: { dur: 5.6, track: 0, inv: 1, keys: [[0, { cr: 1.8, ln: 1.3, sx: -.1, hd: .6, lx: -.1 }], [1.3, { cr: 1.8, ln: 1.3, sx: -.1, hd: .6 }], [2.5, { cr: 1.6, ln: .9, sx: -.3, hd: .4, lx: -.6 }], [3.5, { cr: .2, ln: -.3, hd: -.6, sz: 1.1, lz: -1.1, sx: -.5, lx: -.5 }], [4.8, { cr: .2, ln: -.3, hd: -.6, sz: 1.1, lz: -1.1, sx: -.5, lx: -.5 }], [5.6, {}]],
     hits: [{ t0: 3.6, t1: 4.1, s: 'wave', r0: 1, r1: 15, w: 3, dmg: 30, kb: 16, mg: 1 }], fx: [[.2, 'fade'], [2.4, 'charge'], [3.5, 'roar'], [3.6, 'wave', 15, .5], [3.6, 'phase'], [3.6, 'flash']], toPh: 3, heal: [1.4, 3.5, .7] },
+  recoil: { dur: 1.25, track: 0, keys: [[0, {}], [.18, { ln: -.45, hd: -.4, sx: -2.2, sz: .5, el: -.6, lx: -.9, lz: -.6, cr: .2 }], [.8, { ln: -.35, hd: -.3, sx: -1.6, sz: .3, cr: .3 }], [1.25, {}]], move: { t0: 0, t1: .35, sp: -4 } },
   stagger: { dur: 4.0, track: 0, keys: [[0, {}], [.45, { cr: 1.7, ln: .9, sx: -.15, el: -.2, lx: -.6, hd: .4 }], [3.2, { cr: 1.6, ln: .85, sx: -.2, lx: -.6, hd: .3 }], [4.0, {}]], fx: [[0, 'stag']] },
   dead: { dur: 99, track: 0, keys: [[0, {}], [.6, { cr: 1.7, ln: .9, sx: -.15, hd: .4 }], [3, { cr: 1.8, ln: 1.3, sx: -.1, hd: .6, lx: -.1 }]] },
 };
@@ -471,6 +472,7 @@ const ATK_S = {
     strikes: { gen: 'rain', n: 6, extra: 16, tMark: .6, tImp: 1.6, step: .07, r: 2.6, dmg: 34, kind: 'bolt' }, fx: [[.4, 'charge']] },
   roar: { dur: 2.6, track: 0, inv: 1, keys: [[0, {}], [.5, { hd: -.6, ln: -.25, sz: 1.0, lz: -1.0, sx: -.4, lx: -.4 }], [1.9, { hd: -.6, sz: 1.0, lz: -1.0, sx: -.4, lx: -.4 }], [2.6, {}]],
     hits: [{ t0: .8, t1: .95, s: 'circ', x: 0, z: 0, r: 7, dmg: 8, kb: 15 }], fx: [[.5, 'roar'], [.8, 'impact', 0, 0, 7], [.8, 'phase']], toPh: 2 },
+  recoil: { dur: 1.15, track: 0, keys: [[0, {}], [.15, { ln: -.45, hd: -.4, sx: -2.4, el: -.2, tw: .6, lx: -1.0, cr: .25 }], [.75, { ln: -.3, sx: -1.8, tw: .4, cr: .3 }], [1.15, {}]], move: { t0: 0, t1: .3, sp: -5 } },
   stagger: { dur: 3.6, track: 0, keys: [[0, {}], [.4, { cr: 1.7, ln: .9, sx: -.2, el: -.3, lx: -.6, hd: .4 }], [2.8, { cr: 1.6, ln: .85, sx: -.2, lx: -.6, hd: .3 }], [3.6, {}]], fx: [[0, 'stag']] },
   dead: { dur: 99, track: 0, keys: [[0, {}], [.6, { cr: 1.7, ln: .9, sx: -.15, hd: .4 }], [3, { cr: 1.8, ln: 1.3, sx: -.1, hd: .6, lx: -.1 }]] },
 };
@@ -509,6 +511,7 @@ const ATK_V = {
     move: { t0: .3, t1: 1.5, sp: 5 }, fx: [[.4, 'swingS'], [.72, 'swingS'], [1.04, 'swingS'], [1.55, 'impact', 0, 5.5, 4.5]] },
   icetomb: { dur: 3.8, track: .8, keys: [[0, {}], [1.2, { rear: 1.05, hp: -.7, jw: 1, fr: 1, fl: 1 }], [1.55, { rear: 1.1, hp: -.75, jw: 1, fr: 1, fl: 1 }], [1.7, { rear: 0, cr: .9, bp: .4, hp: .3 }], [3.0, { cr: .7, bp: .3 }], [3.8, {}]],
     hits: [{ t0: 1.7, t1: 2.5, s: 'wave', r0: 1, r1: 20, w: 3.2, dmg: 50, kb: 12, mg: 1 }, { t0: 1.7, t1: 1.85, s: 'circ', x: 0, z: 0, r: 6, dmg: 30, kb: 12, mg: 1 }], fx: [[.4, 'howlS'], [1.7, 'nova', 6], [1.7, 'wave', 20, .8]] },
+  recoil: { dur: 1.25, track: 0, keys: [[0, {}], [.18, { hp: -.9, hy: .5, jw: .6, bp: -.3, rear: .3, cr: .2 }], [.8, { hp: -.5, hy: .3, jw: .4, cr: .3 }], [1.25, {}]], move: { t0: 0, t1: .35, sp: -5 } },
   stagger: { dur: 4.0, track: 0, keys: [[0, {}], [.45, { cr: 1.5, bp: .3, hp: .6, jw: .5, tl: .3 }], [3.2, { cr: 1.45, bp: .3, hp: .5, jw: .4 }], [4.0, {}]], fx: [[0, 'stag']] },
   dead: { dur: 99, track: 0, keys: [[0, {}], [.8, { cr: 1.6, bp: .3, hp: .7, jw: .6 }], [3, { cr: 1.9, bp: .2, hp: 1.0, jw: .7, tl: .5 }]] },
 };
@@ -710,6 +713,11 @@ function stepBoss(dt, auth) {
   if (auth) bossAI(dt);
   collideBoss();
   if (auth) B.poise = Math.max(0, B.poise - dt * 12);
+}
+function bossParried() {
+  applyBossDamage(0, 320);
+  const A = atkDef(B.atk) || {};
+  if (B.hp > 0 && !['stagger', 'dead', 'recoil'].includes(B.atk) && !A.inv && !(A.leap && B.at > A.leap.t0 && B.at < A.leap.t1)) { startAttack('recoil'); B.chainN = 9; }
 }
 function applyBossDamage(dmg, pz) {
   if (B.hp <= 0 || bossInv()) return;
@@ -1202,7 +1210,7 @@ function updateMe(dt) {
       const hy = clamp(_v.y, .3, 2.6), dd = Math.hypot(_v.x - px, _v.z - pz, (_v.y - hy));
       if (dd < r + reach * .45) {
         if (bossInv()) { ME.hitDone = true; sparks(_v.x, hy + .3, _v.z, 6, 0x9a9a9a, 3); sfx('block', .5); break; }
-        ME.hitDone = true; const mul = (B.atk === 'stagger' ? 1.4 : 1) * (ST.S.twoHand || 1);
+        ME.hitDone = true; const mul = (B.atk === 'stagger' ? 1.4 : B.atk === 'recoil' ? 1.25 : 1) * (ST.S.twoHand || 1);
         let dmg = Math.round(d.dmg * mul * (.9 + Math.random() * .2));
         if (ST.W.bleed) { ME.bleed += ST.W.bleed; if (ME.bleed >= 100) { ME.bleed = 0; const bd = Math.round(B.max * .035 + 40); dmg += bd; sparks(_v.x, hy + .5, _v.z, 30, 0xc01010, 7, .08); sfx('bleed'); popup('出血 ' + bd, '#e03030', 24, 30); } }
         dealDamage(dmg, d.pz);
@@ -1238,7 +1246,7 @@ function hurtMe(h, sx, sz) {
   // parry
   if (ME.act === 'parry' && ST.S.parry && ME.at >= ST.S.parry[0] && ME.at <= ST.S.parry[1] && facing) {
     if (h.pr) {
-      ME.invT = .4; ME.pzOut += 200; if (NET.isLeader || !NET.room) applyBossDamage(0, 200); else B.poise += 200;
+      ME.invT = .4; ME.pc = (ME.pc || 0) + 1; ME.st = Math.min(ME.stMax, ME.st + 30); if (NET.isLeader || !NET.room) bossParried(); else B.poise += 320;
       _p.set(ME.x + Math.sin(ME.yaw) * .6, 1.3, ME.z + Math.cos(ME.yaw) * .6); sparks(_p.x, _p.y, _p.z, 30, 0xfff0c0, 9, .07); ringFx(_p.x, _p.z, 2.5, 0xffe8a0, .35, 1.2);
       sfx('parry', 1.2); hitStop = .22; flash(.18); popup('パリィ', '#ffe6a0', 30, 34); ME.parries = (ME.parries || 0) + 1;
       return;
@@ -1309,12 +1317,13 @@ function netTick(dt) {
   }
   let lead = NET.me; for (const id of tab.keys()) if (id < lead) lead = id;
   const wasLeader = NET.isLeader; NET.isLeader = lead === NET.me; NET.leaderId = lead;
-  if (NET.isLeader && !wasLeader) { for (const [id, { presence: p }] of tab) NET.lastDm[id] = { d: p.dm || 0, z: p.pz || 0 }; }
+  if (NET.isLeader && !wasLeader) { for (const [id, { presence: p }] of tab) NET.lastDm[id] = { d: p.dm || 0, z: p.pz || 0, pc: p.pc || 0 }; }
   if (NET.isLeader) {
     for (const [id, { presence: p }] of tab) {
-      const L = NET.lastDm[id] || (NET.lastDm[id] = { d: p.dm || 0, z: p.pz || 0 });
+      const L = NET.lastDm[id] || (NET.lastDm[id] = { d: p.dm || 0, z: p.pz || 0, pc: p.pc || 0 });
       const dd = (p.dm || 0) - L.d, dz = (p.pz || 0) - L.z;
       if (dd > 0 || dz > 0) { if (p.rd === B.rd && dd < 3000) applyBossDamage(Math.max(0, dd), Math.max(0, dz)); L.d = p.dm || 0; L.z = p.pz || 0; }
+      if ((p.pc || 0) > (L.pc || 0)) { if (p.rd === B.rd) bossParried(); L.pc = p.pc; }
     }
     const n = 1 + OTHERS.size, mx = Math.round(bossBaseHp() * (1 + .75 * (n - 1)));
     if (mx !== B.max && B.hp > 0) { B.hp = Math.round(B.hp / B.max * mx); B.max = mx; }
@@ -1330,7 +1339,7 @@ function netTick(dt) {
       if (bossHpGhost && b.hp < B.hp) bossHpGhost = 0; if (!bossHpGhost || b.hp < B.hp) B.hp = b.hp; else if (b.hp > B.hp + 400) B.hp = b.hp;
     }
   }
-  const pres = { n: ME.name, c: ME.ci, eq: eqKey(), x: +ME.x.toFixed(2), z: +ME.z.toFixed(2), y: +ME.yaw.toFixed(2), a: ME.act, t: +ME.at.toFixed(2), as: ME.actSeq, cb: ME.combo, g: ME.guard ? 1 : 0, hp: Math.round(ME.hp), mh: ME.max, dn: ME.dn ? 1 : 0, dm: ME.dmgOut, pz: ME.pzOut, rd: B.rd, rv: ME.act === 'revive' || ME.revT >= 3 ? ME.revId : '', rp: +ME.revT.toFixed(1) };
+  const pres = { n: ME.name, c: ME.ci, eq: eqKey(), x: +ME.x.toFixed(2), z: +ME.z.toFixed(2), y: +ME.yaw.toFixed(2), a: ME.act, t: +ME.at.toFixed(2), as: ME.actSeq, cb: ME.combo, g: ME.guard ? 1 : 0, hp: Math.round(ME.hp), mh: ME.max, dn: ME.dn ? 1 : 0, dm: ME.dmgOut, pz: ME.pzOut, pc: ME.pc || 0, rd: B.rd, rv: ME.act === 'revive' || ME.revT >= 3 ? ME.revId : '', rp: +ME.revT.toFixed(1) };
   if (NET.isLeader) pres.b = { id: BD.id, x: +B.x.toFixed(2), z: +B.z.toFixed(2), yw: +B.yaw.toFixed(3), hp: Math.round(B.hp), mx: B.max, atk: B.atk, at: +B.at.toFixed(2), as: B.as, sx: +B.sx.toFixed(1), sz: +B.sz.toFixed(1), jx: +B.jx.toFixed(1), jz: +B.jz.toFixed(1), mt: B.mt, ph: B.ph, hd: B.hard, rv: B.revived, sd: B.sd, rd: B.rd, tg: B.tgt, w: B.walk, pz: Math.round(B.poise) };
   NET.room.set(pres);
   if (ME.revT >= 3) { ME.revHold = (ME.revHold || 0) + dt; if (ME.revHold > 1) { ME.revT = 0; ME.revHold = 0; } } else ME.revHold = 0;
