@@ -801,6 +801,10 @@ const BOSSES = {
       if (c.ph >= 2) { o.push('rings', 'starfall'); if (c.d < 14) o.push('gravity'); }
       if (c.ph >= 3) o.push('crossbeam', 'judgment', 'collapse', 'warp'); return o; } },
 };
+// 物理攻撃のパリィ対応（1=魔法以外すべて, 'rect'=刃の部分だけ）
+const PARRY_ADD = { grauval: { slam: 'rect', jump: 'rect', triple: 'rect', tackle: 1, drag: 1 }, selna: { spin: 1, vault: 1 }, vern: { tail: 1, pounce: 1 }, azhra: { thrash: 1 }, nephra: { slam: 1 } };
+for (const id in PARRY_ADD) for (const k in PARRY_ADD[id]) for (const h of BOSSES[id].atk[k].hits) if (!h.mg && (PARRY_ADD[id][k] === 1 || h.s === PARRY_ADD[id][k])) h.pr = 1;
+ATK_N.shards.strikes.pr = 1; // 飛んでくる結晶はパリィで弾ける
 for (const id in BOSSES) { const bd = BOSSES[id]; bd.id = id; for (const k in bd.atk) { const a = bd.atk[k]; if (a.keys) a.keys = a.keys.map(([t, p]) => [t, Object.assign({}, bd.P0, p)]); if (a.move && !Array.isArray(a.move)) a.move = [a.move]; } }
 function poseAt(bd, atk, t) {
   const a = bd.atk[atk]; if (!a || !a.keys) return bd.P0;
@@ -941,7 +945,7 @@ function stepBoss(dt, auth) {
         if (S.fly && prevT < tImp - S.fly && B.at >= tImp - S.fly) { BJ.muzzle.getWorldPosition(_p); projFx(_p.clone(), m[0], m[1], S.fly, S.kind); }
         if (prevT < tImp && B.at >= tImp) {
           strikeFx(S.kind, m[0], m[1], S.r, i); if (S.linger) addPool(m[0], m[1], S.r, S.linger);
-          const key = B.as + ':m' + i; if (!ME.lastHit[key] && Math.hypot(ME.x - m[0], ME.z - m[1]) < S.r + .1) { ME.lastHit[key] = 1; if (!ME.iframes) hurtMe({ dmg: Math.round(S.dmg * DMGK()), kb: 8, mg: 1 }, m[0], m[1] + .01); }
+          const key = B.as + ':m' + i; if (!ME.lastHit[key] && Math.hypot(ME.x - m[0], ME.z - m[1]) < S.r + .1) { ME.lastHit[key] = 1; if (!ME.iframes) { if (S.pr) hurtMe({ dmg: Math.round(S.dmg * DMGK()), kb: 8, pr: 1 }, B.x, B.z); else hurtMe({ dmg: Math.round(S.dmg * DMGK()), kb: 8, mg: 1 }, m[0], m[1] + .01); } }
         }
       });
     }
@@ -1713,7 +1717,7 @@ function botThink(dt) {
   if (A && A.spin) B.yaw += ((A.spin.off || 0) + ss(clamp((B.at + .2 - A.spin.t0) / (A.spin.t1 - A.spin.t0), 0, 1)) * Math.PI * 2 * A.spin.n) * (A.spin.sd ? B.sd : 1);
   if (A && A.hits) for (const h of A.hits) { const tt = h.t0 - B.at, tt1 = h.t1 - B.at; if (h.s === 'wave') { const u = clamp((B.at + .25 - h.t0) / (h.t1 - h.t0), 0, 1), r = lerp(h.r0, h.r1, u); if (tt1 > 0 && Math.abs(d - r) < h.w / 2 + 1.2) { danger = h; break; } continue; } if ((tt > 0 || (A.spin && tt1 > 0)) && tt < .28 && (h.s === 'ring' ? d < h.r1 + 1 : inShape(h, ME.x, ME.z))) { danger = h; break; } }
   B.yaw = yaw0;
-  if (A && A.strikes) B.mt.forEach((m, i) => { const tt = A.strikes.tImp + i * A.strikes.step - B.at; if (tt > 0 && tt < .3 && Math.hypot(ME.x - m[0], ME.z - m[1]) < A.strikes.r + .5) danger = true; });
+  if (A && A.strikes) B.mt.forEach((m, i) => { const tt = A.strikes.tImp + i * A.strikes.step - B.at; if (tt > 0 && tt < .3 && Math.hypot(ME.x - m[0], ME.z - m[1]) < A.strikes.r + .5) danger = { pr: A.strikes.pr }; });
   const pool = POOLS.find(p => Math.hypot(ME.x - p.x, ME.z - p.z) < p.r + .6);
   if (!danger && pool) { const ex = ME.x - pool.x, ez = ME.z - pool.z, el = Math.hypot(ex, ez) || 1; BOT.mv = { x: ex / el, z: ez / el }; return; }
   if (!danger && A && A.pull && B.at > A.pull[0] - .3 && B.at < A.pull[1] + .2) { BOT.mv = { x: -dx / d, z: -dz / d }; BOT.sprint = true; return; }
