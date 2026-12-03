@@ -108,7 +108,7 @@ button:hover{background:rgba(180,120,60,.18);border-color:#c9a46a}
 <div id="binds" class="screen" style="display:none;z-index:7">
   <h2 style="font-weight:400;letter-spacing:.4em;margin-bottom:12px">操作設定</h2>
   <div class="panel"><table id="bindTbl"></table>
-    <div class="bset"><label>マウス感度 <input type="range" id="sens" min=".3" max="2.5" step=".05"></label><label>スティック視点感度 <input type="range" id="padSens" min=".3" max="2.5" step=".05"></label><label><input type="checkbox" id="invY"> 視点の上下反転</label></div>
+    <div class="bset"><label>マウス感度 <input type="range" id="sens" min=".3" max="2.5" step=".05"></label><label>スティック視点感度 <input type="range" id="padSens" min=".3" max="2.5" step=".05"></label><label><input type="checkbox" id="invY"> 視点の上下反転</label><label>BGM 音量 <input type="range" id="volBgm" min="0" max="1" step=".05"></label><label>効果音 音量 <input type="range" id="volSe" min="0" max="1" step=".05"></label></div>
     <div class="desc" style="max-width:640px">枠をクリックして、割り当てたいキー・マウスボタン・コントローラーのボタンを押す。Shift / Ctrl / Alt を押しながら別のキーやクリックで同時押しになる。Delete か Backspace で解除、Esc でキャンセル。ほかの操作と同じ入力は自動で外れる。移動はコントローラーの左スティック、視点は右スティックでもできる。</div>
     <div class="desc" id="padStat" style="max-width:640px"></div>
   </div>
@@ -213,7 +213,7 @@ let AC = null;
 function audio() { if (!AC) try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} return AC; }
 function noiseBuf() { const a = audio(); if (!a) return null; if (noiseBuf.b) return noiseBuf.b; const b = a.createBuffer(1, a.sampleRate * 2, a.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return (noiseBuf.b = b); }
 function sfx(type, vol = 1) {
-  const a = audio(); if (!a || a.state !== 'running') return; const t = a.currentTime, out = a.createGain(); out.gain.value = vol * .5; out.connect(a.destination);
+  const a = audio(); if (!a || a.state !== 'running') return; const t = a.currentTime, out = a.createGain(); out.gain.value = vol * .5; out.connect(buses() ? BUS.s : a.destination);
   const nz = (dur, f0, f1, q = 1, g0 = 1, typ = 'bandpass') => { const s = a.createBufferSource(); s.buffer = noiseBuf(); const f = a.createBiquadFilter(); f.type = typ; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur); const g = a.createGain(); g.gain.setValueAtTime(g0, t); g.gain.exponentialRampToValueAtTime(.001, t + dur); s.connect(f); f.connect(g); g.connect(out); s.start(t); s.stop(t + dur); };
   const osc = (dur, f0, f1, typ = 'sine', g0 = 1) => { const o = a.createOscillator(); o.type = typ; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur); const g = a.createGain(); g.gain.setValueAtTime(g0, t); g.gain.exponentialRampToValueAtTime(.001, t + dur); o.connect(g); g.connect(out); o.start(t); o.stop(t + dur); };
   if (type === 'swing') nz(.22, 2400, 500, 1.5, .6);
@@ -241,6 +241,160 @@ function sfx(type, vol = 1) {
   else if (type === 'shard') { nz(.25, 4200, 1500, 2, .9); osc(.2, 1600, 900, 'triangle', .3); }
   else if (type === 'bleed') { nz(.4, 2000, 300, 1, 1.2); osc(.3, 300, 100, 'triangle', .5); }
   else if (type === 'win') { [261, 329, 392, 523].forEach((f, i) => { const o = a.createOscillator(), g = a.createGain(); o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0, t + i * .25); g.gain.linearRampToValueAtTime(.3, t + i * .25 + .05); g.gain.exponentialRampToValueAtTime(.001, t + i * .25 + 2.5); o.connect(g); g.connect(out); o.start(t + i * .25); o.stop(t + i * .25 + 2.6); }); }
+}
+
+/* ---------------- BGM（その場で合成する曲。ボスごと・戦況で盛り上がる） ---------------- */
+const VOL = (() => { try { const v = JSON.parse(localStorage.getItem('ac-vol') || 'null'); if (v) return { bgm: clamp(+v.bgm, 0, 1), se: clamp(+v.se, 0, 1) }; } catch (e) {} return { bgm: .5, se: 1 }; })();
+const BUS = { m: null, s: null, mg: null };
+function buses() {
+  const a = audio(); if (!a) return null; if (BUS.m) return BUS;
+  const comp = a.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; comp.connect(a.destination);
+  BUS.s = a.createGain(); BUS.s.gain.value = VOL.se; BUS.s.connect(comp);
+  BUS.mg = a.createGain(); BUS.mg.gain.value = VOL.bgm * .8; BUS.mg.connect(comp); // 音量
+  BUS.m = a.createGain(); BUS.m.gain.value = 1; // フェード用
+  const lim = a.createDynamicsCompressor(); lim.threshold.value = -18; lim.ratio.value = 6; BUS.m.connect(lim);
+  const len = a.sampleRate * 3.2, ir = a.createBuffer(2, len, a.sampleRate);
+  for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6); }
+  const rev = a.createConvolver(); rev.buffer = ir; const wet = a.createGain(); wet.gain.value = .42;
+  lim.connect(BUS.mg); lim.connect(rev); rev.connect(wet); wet.connect(BUS.mg);
+  return BUS;
+}
+function setVol(k, v) { VOL[k] = v; localStorage.setItem('ac-vol', JSON.stringify(VOL)); const b = buses(); if (!b) return; const a = audio(); if (k === 'bgm') b.mg.gain.setTargetAtTime(v * .8, a.currentTime, .05); else b.s.gain.setTargetAtTime(v, a.currentTime, .05); }
+const mtof = n => 440 * Math.pow(2, (n - 69) / 12);
+// ---- instruments ----
+function envGain(a, t, atk, hold, rel, peak, dest) { const g = a.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + atk); g.gain.setValueAtTime(peak, t + atk + hold); g.gain.exponentialRampToValueAtTime(.0008, t + atk + hold + rel); g.connect(dest); return g; }
+function iPad(notes, t, dur, kind, vel = 1) {
+  const a = audio(), out = BUS.m, end = t + dur + 1.6;
+  const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = { brass: 1100, glass: 2600, reed: 1300, choir: 2200, dark: 600 }[kind] || 1000; lp.Q.value = .7;
+  let dest = lp; lp.connect(out);
+  if (kind === 'choir') { const f1 = a.createBiquadFilter(), f2 = a.createBiquadFilter(), m = a.createGain(); f1.type = f2.type = 'bandpass'; f1.frequency.value = 760; f2.frequency.value = 1180; f1.Q.value = 3; f2.Q.value = 4; m.gain.value = 2.2; f1.connect(m); f2.connect(m); m.connect(lp); dest = a.createGain(); dest.connect(f1); dest.connect(f2); }
+  const g = envGain(a, t, Math.min(1.4, dur * .35), Math.max(0, dur - Math.min(1.4, dur * .35)), 1.5, .055 * vel / Math.sqrt(notes.length), dest);
+  for (const n of notes) for (const det of kind === 'glass' ? [0, 1200] : [-8, 8]) {
+    const o = a.createOscillator(); o.type = kind === 'glass' ? (det ? 'sine' : 'triangle') : kind === 'reed' ? 'square' : 'sawtooth'; o.frequency.value = mtof(n); o.detune.value = det + (Math.random() - .5) * 4;
+    if (kind === 'choir' || kind === 'reed') { const lfo = a.createOscillator(), lg = a.createGain(); lfo.frequency.value = 4.6 + Math.random(); lg.gain.value = 9; lfo.connect(lg); lg.connect(o.detune); lfo.start(t); lfo.stop(end); }
+    o.connect(g); o.start(t); o.stop(end);
+  }
+}
+function iBass(n, t, dur, vel = 1) {
+  const a = audio(), lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 420; lp.connect(BUS.m);
+  const g = envGain(a, t, .02, dur * .6, dur * .5 + .2, .16 * vel, lp);
+  for (const [ty, m] of [['sine', 1], ['sawtooth', 1], ['sine', .5]]) { const o = a.createOscillator(); o.type = ty; o.frequency.value = mtof(n) * m; const og = a.createGain(); og.gain.value = ty === 'sawtooth' ? .35 : 1; o.connect(og); og.connect(g); o.start(t); o.stop(t + dur + .8); }
+}
+function iPluck(n, t, vel = 1, bright = 2600) {
+  const a = audio(), lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 2; lp.frequency.setValueAtTime(bright, t); lp.frequency.exponentialRampToValueAtTime(300, t + .22); lp.connect(BUS.m);
+  const g = envGain(a, t, .004, .02, .26, .06 * vel, lp);
+  for (const det of [-6, 6]) { const o = a.createOscillator(); o.type = 'sawtooth'; o.frequency.value = mtof(n); o.detune.value = det; o.connect(g); o.start(t); o.stop(t + .4); }
+}
+function iBell(n, t, vel = 1) {
+  const a = audio();
+  for (const [m, gv, dc] of [[1, .07, 2.2], [2.76, .025, 1.1], [5.4, .012, .6]]) { const g = envGain(a, t, .003, 0, dc, gv * vel, BUS.m); const o = a.createOscillator(); o.type = 'sine'; o.frequency.value = mtof(n) * m; o.connect(g); o.start(t); o.stop(t + dc + .1); }
+}
+function iLead(n, t, dur, kind, vel = 1) {
+  const a = audio(), lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = kind === 'reed' ? 1900 : kind === 'brass' ? 1500 : 2400; lp.connect(BUS.m);
+  const g = envGain(a, t, kind === 'brass' ? .06 : .12, Math.max(0, dur - .12), .35, .07 * vel, lp);
+  const o = a.createOscillator(); o.type = kind === 'reed' ? 'square' : kind === 'glass' ? 'triangle' : 'sawtooth'; o.frequency.value = mtof(n);
+  const lfo = a.createOscillator(), lg = a.createGain(); lfo.frequency.value = 5.2; lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(kind === 'reed' ? 22 : 12, t + Math.min(.4, dur)); lfo.connect(lg); lg.connect(o.detune);
+  o.connect(g); o.start(t); o.stop(t + dur + .5); lfo.start(t); lfo.stop(t + dur + .5);
+  if (kind === 'choir' || kind === 'brass') { const o2 = a.createOscillator(); o2.type = 'sawtooth'; o2.frequency.value = mtof(n); o2.detune.value = 9; o2.connect(g); o2.start(t); o2.stop(t + dur + .5); }
+}
+function iDrum(ch, t, vel = 1) {
+  const a = audio(), out = BUS.m, nb = noiseBuf(); if (!nb) return;
+  const noise = (dur, type, f, q, gv) => { const s = a.createBufferSource(); s.buffer = nb; s.playbackRate.value = .7 + Math.random() * .3; const fl = a.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const g = envGain(a, t, .002, 0, dur, gv * vel, out); s.connect(fl); fl.connect(g); s.start(t, Math.random()); s.stop(t + dur + .05); };
+  const tone = (f0, f1, dur, gv, ty = 'sine') => { const o = a.createOscillator(); o.type = ty; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur * .7); const g = envGain(a, t, .003, 0, dur, gv * vel, out); o.connect(g); o.start(t); o.stop(t + dur + .05); };
+  if (ch === 'K') { tone(95, 42, .9, .55); noise(.25, 'lowpass', 400, 1, .3); }
+  else if (ch === 'k') { tone(150, 70, .45, .32); noise(.12, 'lowpass', 700, 1, .15); }
+  else if (ch === 's') { noise(.22, 'bandpass', 1900, .8, .22); tone(240, 160, .12, .12, 'triangle'); }
+  else if (ch === 'h') noise(.05, 'highpass', 7000, .7, .07);
+  else if (ch === 'o') noise(.32, 'highpass', 6000, .5, .06);
+  else if (ch === 't') { tone(260, 170, .18, .18); noise(.07, 'bandpass', 2600, 1.2, .1); }
+  else if (ch === 'b') { tone(70, 38, .5, .5); }
+  else if (ch === 'c') noise(1.6, 'highpass', 4000, .3, .06);
+}
+// ---- 曲データ ----
+const SC = { min: [0, 2, 3, 5, 7, 8, 10], phr: [0, 1, 3, 5, 7, 8, 10], hij: [0, 1, 4, 5, 7, 8, 10], dor: [0, 2, 3, 5, 7, 9, 10], hmin: [0, 2, 3, 5, 7, 8, 11] };
+const SONGS = {
+  title: { root: 45, sc: 'min', bpm: 54, steps: 16, bars: 2, prog: [0, 5, 3, 4], pad: 'choir',
+    arp: { 1: [0, null, null, null, 4, null, null, null, 7, null, null, 4, null, null, 2, null] }, arpI: 'bell', bassP: { 1: 'x...............' } },
+  grauval: { root: 38, sc: 'hmin', bpm: 70, steps: 16, bars: 2, prog: [0, 5, 2, 4], pad: 'brass',
+    drums: { 0: 'b...............', 1: 'K.......K.....k.', 2: 'K..k..k.K..k.kK.', 3: 'K.kkK.k.K.kkKkKK' }, hat: { 2: '....s.......s...', 3: '....s..s....s.ss' },
+    bassP: { 1: 'x.......x.....x.', 2: 'x..x....x..x.x..', 3: 'x.xx..x.x.xx.xx.' },
+    ost: { 2: [0, 0, 4, 0, 0, 0, 4, 0, 0, 0, 4, 0, 2, 1, 0, -1], 3: [0, 4, 0, 4, 0, 4, 0, 4, 2, 4, 2, 4, 1, 4, 0, -1] }, ostI: 1800,
+    lead: { 3: [[0, 7, 6], [6, 6, 2], [8, 4, 4], [12, 5, 4], [16, 4, 10], [26, 2, 2], [28, 1, 4]] }, leadI: 'brass' },
+  selna: { root: 40, sc: 'phr', bpm: 136, steps: 16, bars: 2, prog: [0, 1, 0, 6], pad: 'dark',
+    drums: { 0: 'k.......k.......', 1: 'K...k...K...k.k.', 2: 'K.k.s.k.K.kks.k.', 3: 'KkksKkksKkksKkss' }, hat: { 1: 'h.h.h.h.h.h.h.h.', 2: 'hhhhhhhhhhhhhhhh', 3: 'hhhohhhhhhhohhhh' },
+    bassP: { 1: 'x.x.x.x.x.x.x.x.', 2: 'xxx.xxx.xxx.xx.x', 3: 'xxxxxxxxxxxxxxxx' },
+    ost: { 1: [0, null, 0, null, 0, null, 1, null, 0, null, 0, null, 2, null, 1, null], 2: [0, 0, 7, 0, 0, 0, 6, 0, 0, 0, 5, 0, 4, 2, 1, 0], 3: [0, 7, 0, 6, 0, 5, 0, 4, 0, 3, 0, 2, 1, 2, 1, 0] }, ostI: 3200,
+    lead: { 3: [[0, 7, 3], [3, 8, 3], [6, 7, 2], [8, 4, 6], [16, 5, 3], [19, 4, 3], [22, 1, 2], [24, 0, 8]] }, leadI: 'brass' },
+  vern: { root: 35, sc: 'min', bpm: 80, steps: 12, sd: 60 / 80 / 3, bars: 2, prog: [0, 5, 6, 4], pad: 'glass',
+    drums: { 0: 'b...........', 1: 'K.....k.....', 2: 'K..t..k..t.t', 3: 'K.tt.tk.tt.t' }, hat: { 2: '......o.....', 3: '..h..h..h..h' },
+    bassP: { 1: 'x...........', 2: 'x.....x.....', 3: 'x..x..x..x..' },
+    arp: { 1: [0, 2, 4, 7, 4, 2, 0, 2, 4, 7, 9, 7], 2: [7, 4, 2, 0, 2, 4, 7, 9, 11, 9, 7, 4], 3: [14, 11, 9, 7, 9, 11, 14, 11, 9, 7, 4, 2] }, arpI: 'bell',
+    lead: { 3: [[0, 4, 3], [3, 7, 3], [6, 6, 6], [12, 4, 3], [15, 2, 3], [18, 1, 6]] }, leadI: 'choir' },
+  azhra: { root: 37, sc: 'hij', bpm: 88, steps: 16, bars: 2, prog: [0, 0, 6, 1], pad: 'reed', drone: 1,
+    drums: { 0: 't.......t.......', 1: 't..t.tt.t..t.t..', 2: 'K..t.tK.t..tKt.k', 3: 'KttKttKtKttKtKtt' }, hat: { 2: '..h...h...h...h.', 3: 'h.hhh.hhh.hhh.hh' },
+    bassP: { 1: 'x.......x.......', 2: 'x..x....x..x....', 3: 'x..x..x.x..x..x.' },
+    lead: { 2: [[0, 4, 2], [2, 5, 2], [4, 4, 1], [5, 3, 1], [6, 2, 2], [8, 1, 2], [10, 2, 1], [11, 1, 1], [12, 0, 4], [18, 1, 1], [19, 2, 1], [20, 4, 4], [24, 2, 2], [26, 1, 2], [28, 0, 4]],
+      3: [[0, 7, 1], [1, 6, 1], [2, 5, 1], [3, 4, 1], [4, 5, 2], [6, 4, 2], [8, 2, 1], [9, 1, 1], [10, 2, 2], [12, 0, 4], [16, 4, 1], [17, 5, 1], [18, 4, 1], [19, 2, 1], [20, 1, 2], [22, 2, 2], [24, 0, 8]] }, leadI: 'reed',
+    ost: { 3: [0, null, 1, null, 2, null, 1, null, 0, null, 1, null, -1, null, 0, null] }, ostI: 1500 },
+  nephra: { root: 45, sc: 'dor', bpm: 100, steps: 16, bars: 2, prog: [0, 5, 3, 6], pad: 'choir',
+    drums: { 0: '................', 1: 'b.......b.......', 2: 'b...k...b.b.k...', 3: 'b.k.k.b.b.kbk.kk' }, hat: { 2: '..h...h...h...h.', 3: 'h.hhh.hhh.hhh.hh' },
+    bassP: { 2: 'x.....x.x.......', 3: 'x..x..x.x..x..x.' },
+    arp: { 1: [0, 4, 7, 11, 14, 11, 7, 4, 0, 4, 7, 11, 14, 11, 7, 4], 2: [0, 4, 7, 9, 11, 14, 11, 9, 7, 4, 7, 9, 11, 14, 16, 14], 3: [14, 11, 7, 4, 16, 11, 7, 4, 18, 14, 11, 7, 16, 14, 11, 9] }, arpI: 'glass',
+    lead: { 3: [[0, 9, 4], [4, 8, 4], [8, 7, 8], [16, 6, 4], [20, 7, 4], [24, 4, 8]] }, leadI: 'glass' },
+};
+const MUS = { song: null, layer: 0, want: [null, 0], step: 0, next: 0, fade: 1, lastEnd: '', timer: null };
+function degN(S, d, oct = 0) { const sc = SC[S.sc], o = Math.floor(d / 7), i = ((d % 7) + 7) % 7; return S.root + sc[i] + 12 * (o + oct); }
+function musStep(t) {
+  if (!MUS.song || MUS.step % SONGS[MUS.song].steps === 0) { // 小節の頭で切り替え
+    const [w, l] = MUS.want;
+    if (w !== MUS.song) { MUS.song = w; MUS.step = 0; }
+    MUS.layer = l;
+  }
+  const S = SONGS[MUS.song]; if (!S) return;
+  const L = MUS.layer, st = MUS.step % S.steps, bar = Math.floor(MUS.step / S.steps), half = (bar % (S.bars || 1)) * S.steps + st;
+  const sd = stepDur(S), cd = S.prog[Math.floor(bar / (S.bars || 1)) % S.prog.length], len = sd * S.steps * (S.bars || 1);
+  if (half === 0) {
+    const tri = [degN(S, cd, 1), degN(S, cd + 2, 1), degN(S, cd + 4, 1)];
+    if (L === 0) iPad([degN(S, 0, 0), degN(S, 4, 0)], t, len, S.pad === 'glass' ? 'glass' : 'dark', .9);
+    else iPad(tri, t, len, S.pad, L >= 3 ? 1.15 : 1);
+    if (S.drone && L >= 1) iPad([degN(S, 0, 0)], t, len, 'dark', .9);
+    if (L >= 2) iPad([degN(S, cd, 0)], t, len, 'dark', .7);
+  }
+  const pat = (o) => { if (!o) return null; for (let k = L; k >= 0; k--) if (o[k] !== undefined) return o[k]; return null; };
+  const dr = pat(S.drums); if (dr && dr[st] !== '.') iDrum(dr[st], t, 1);
+  const ht = L >= 1 && pat(S.hat); if (ht && ht[st] !== '.') iDrum(ht[st], t, .9);
+  const bp = L >= 1 && pat(S.bassP); if (bp && bp[st] === 'x') iBass(degN(S, cd, -1), t, sd * 1.6, L >= 3 ? 1.1 : 1);
+  const os = L >= 1 && pat(S.ost); if (os && os[st] !== null && os[st] !== undefined) iPluck(degN(S, cd + os[st], 1), t, 1, S.ostI || 2600);
+  const ar = L >= 1 && pat(S.arp); if (ar && ar[st] !== null && ar[st] !== undefined) { const n = degN(S, cd + ar[st], 2); if (S.arpI === 'bell') iBell(n, t, .8); else iLead(n, t, sd * .9, 'glass', .55); }
+  const ld = L >= 1 && pat(S.lead); if (ld) for (const [s0, d, ln] of ld) if (s0 === half) iLead(degN(S, d, 2), t, sd * ln * .95, S.leadI, 1);
+  MUS.step++;
+}
+const stepDur = S => (S.sd || 60 / S.bpm / 4) / (MUS.layer >= 3 ? 1.06 : 1);
+function musTick() {
+  const a = audio(); if (!a || a.state !== 'running' || !buses()) return;
+  if (MUS.next < a.currentTime) MUS.next = a.currentTime + .05;
+  let guard = 0;
+  while (MUS.next < a.currentTime + .15 && guard++ < 16) {
+    const S = SONGS[MUS.song] || SONGS[MUS.want[0]];
+    if (!MUS.song && !MUS.want[0]) { MUS.next += .125; continue; }
+    musStep(MUS.next); MUS.next += S ? stepDur(SONGS[MUS.song] || S) : .125;
+  }
+}
+function musStinger(win) {
+  const a = audio(); if (!a || a.state !== 'running' || !buses()) return; const t = a.currentTime + .05, S = SONGS[MUS.song] || SONGS.grauval, r = S.root + 12;
+  BUS.m.gain.cancelScheduledValues(t); BUS.m.gain.setValueAtTime(BUS.m.gain.value, t); BUS.m.gain.linearRampToValueAtTime(0, t + .6); BUS.m.gain.linearRampToValueAtTime(1, t + .7);
+  const t2 = t + .75;
+  if (win) { iDrum('K', t2, 1.2); iDrum('c', t2, 1.4); iPad([r, r + 4, r + 7, r + 12], t2, 4.5, 'choir', 1.4); iPad([r - 12, r - 5], t2, 4.5, 'brass', 1); [0, 4, 7, 12, 16].forEach((d, i) => iBell(r + 12 + d, t2 + .35 + i * .22, .9)); }
+  else { iDrum('b', t2, 1.2); iPad([r - 12, r - 9, r - 5], t2, 4, 'dark', 1.2); iLead(r - 1, t2 + .3, 2.2, 'choir', .7); }
+}
+function musUpdate() {
+  let w;
+  if (!started) w = ['title', 1];
+  else if (END.state) w = [null, 0];
+  else w = [BD.id, bossIntro ? clamp(B.ph, 1, 3) : 0];
+  if (END.state !== MUS.lastEnd) { if (END.state === 'win' || END.state === 'lose') { musStinger(END.state === 'win'); MUS.song = null; } MUS.lastEnd = END.state; }
+  if (w[0] !== MUS.want[0] && MUS.song && w[0]) { MUS.song = null; } // ボス変更・開始はすぐ切り替え
+  MUS.want = w; musTick();
 }
 
 /* ---------------- materials ---------------- */
@@ -1892,7 +2046,7 @@ function frame(dt) {
   ASH.geometry.attributes.position.needsUpdate = true;
   for (const f of FLAMES) { f.scale.y = 1 + Math.sin(perfT * 13 + f.position.x) * .15; f.userData.fl.intensity = 1.1 + Math.random() * .3; }
   if (BD.id === 'selna' && Math.random() < dt * (B.ph === 2 ? .5 : .15)) { hemi.intensity = 2.2; setTimeout(() => hemi.intensity = .55, 70); }
-  updateFx(dt); updatePools(dt);
+  updateFx(dt); updatePools(dt); musUpdate();
   if (started) { endCheck(dt); updateCam(dt); hud(); }
   else { const a = perfT * .08; camera.position.set(B.x + Math.sin(a) * 30, 7, B.z + Math.cos(a) * 30 + 6); camera.lookAt(B.x, BD.rig === 'beast' ? 3 : 6, B.z); camPos.copy(camera.position); }
   sun.position.set(camPos.x - 30, 40, camPos.z - 20); sun.target.position.set(camPos.x, 0, camPos.z); sun.target.updateMatrixWorld();
@@ -1920,6 +2074,10 @@ $('bBindReset').onclick = () => { INP.binds = JSON.parse(JSON.stringify(DEF_BIND
 $('sens').oninput = e => { INP.sens = +e.target.value; saveInp(); };
 $('padSens').oninput = e => { INP.padSens = +e.target.value; saveInp(); };
 $('invY').onchange = e => { INP.invY = e.target.checked; saveInp(); };
+$('volBgm').value = VOL.bgm; $('volSe').value = VOL.se;
+$('volBgm').oninput = e => setVol('bgm', +e.target.value); $('volSe').oninput = e => { setVol('se', +e.target.value); sfx('hit', .8); };
+addEventListener('pointerdown', () => { const a = audio(); if (a && a.state !== 'running') a.resume(); }, true);
+addEventListener('keydown', () => { const a = audio(); if (a && a.state !== 'running') a.resume(); }, true);
 updateHelp();
 $('bRetry').onclick = () => { if (!NET.isLeader) return; $('pause').style.display = 'none'; B.rd++; resetRound(); lockPointer(); };
 $('bTitle').onclick = () => { location.href = location.pathname; };
