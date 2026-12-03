@@ -50,6 +50,10 @@ button:hover{background:rgba(180,120,60,.18);border-color:#c9a46a}
 .stats{font-size:12.5px;font-family:sans-serif;line-height:1.7;margin-top:8px;opacity:.9;white-space:pre-line}
 .desc{font-size:12px;opacity:.7;margin-top:6px;line-height:1.6;font-family:sans-serif;max-width:300px}
 #pause{display:none;background:rgba(0,0,0,.78)}
+#binds{background:rgba(0,0,0,.86);justify-content:flex-start;padding:18px 0}
+#bindTbl{border-collapse:collapse;font-size:14px}#bindTbl th{font-weight:400;font-size:12px;opacity:.6;padding:4px 8px;text-align:left}#bindTbl td{padding:2px 8px}
+.bk{width:170px;padding:3px 0;margin:1px;font-size:13px;letter-spacing:.05em;font-family:sans-serif}.bk.fixed{display:inline-block;text-align:center;opacity:.45;border:1px solid #3a3228}.bk.cap{border-color:#e8c06a;background:rgba(232,192,106,.15);color:#ffe6a0}
+.bset{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;margin-top:10px;font-family:sans-serif}.bset label{display:flex;align-items:center;gap:6px}.bset input[type=range]{width:120px}
 </style>
 </head>
 <body>
@@ -80,6 +84,7 @@ button:hover{background:rgba(180,120,60,.18);border-color:#c9a46a}
       <button id="bSolo">ひとりで挑む</button>
       <button id="bHost">部屋を作る（協力）</button>
       <div class="row"><input id="code" maxlength="8" placeholder="部屋コード" style="width:150px"><button id="bJoin" style="width:100px">参加</button></div>
+      <button id="bBinds">操作設定</button>
       <div id="mstat"></div>
     </div>
   </div>
@@ -94,11 +99,21 @@ button:hover{background:rgba(180,120,60,.18);border-color:#c9a46a}
       <div class="desc" id="bossNote" style="text-align:center"></div>
       <button id="bResume">再開</button>
       <button id="bRetry">再挑戦</button>
+      <button id="bBinds2">操作設定</button>
       <button id="bTitle">タイトルへ</button>
     </div>
   </div>
 </div>
 
+<div id="binds" class="screen" style="display:none;z-index:7">
+  <h2 style="font-weight:400;letter-spacing:.4em;margin-bottom:12px">操作設定</h2>
+  <div class="panel"><table id="bindTbl"></table>
+    <div class="bset"><label>マウス感度 <input type="range" id="sens" min=".3" max="2.5" step=".05"></label><label>スティック視点感度 <input type="range" id="padSens" min=".3" max="2.5" step=".05"></label><label><input type="checkbox" id="invY"> 視点の上下反転</label></div>
+    <div class="desc" style="max-width:640px">枠をクリックして、割り当てたいキー・マウスボタン・コントローラーのボタンを押す。Shift / Ctrl / Alt を押しながら別のキーやクリックで同時押しになる。Delete か Backspace で解除、Esc でキャンセル。ほかの操作と同じ入力は自動で外れる。移動はコントローラーの左スティック、視点は右スティックでもできる。</div>
+    <div class="desc" id="padStat" style="max-width:640px"></div>
+  </div>
+  <div class="row"><button id="bBindReset">初期設定に戻す</button><button id="bBindClose">閉じる</button></div>
+</div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script>
@@ -1376,32 +1391,150 @@ const ME = { x: 0, z: 18, yaw: Math.PI, vx: 0, vz: 0, hp: 120, max: 120, st: 100
 let KME = null;
 function rebuildMe() { const pos = KME ? KME.g.position.clone() : null; if (KME) scene.remove(KME.g); KME = buildKnight(COLORS[ME.ci % COLORS.length], eqKey()); if (pos) KME.g.position.copy(pos); }
 rebuildMe();
-const keys = {}; let mouseL = false, mouseR = false, spaceDown = 0, sprinting = false;
+/* ---------------- input (キー割り当て・ゲームパッド) ---------------- */
+const ACTIONS = [['forward', '前進'], ['back', '後退'], ['left', '左移動'], ['right', '右移動'], ['light', '攻撃'], ['heavy', '強攻撃'], ['guard', 'ガード（長押し）'], ['parry', 'パリィ'], ['roll', '回避／長押しダッシュ'], ['lock', 'ロックオン'], ['heal', '回復'], ['revive', '蘇生（長押し）'], ['pause', 'メニュー']];
+const DEF_BINDS = {
+  forward: { kb: ['KeyW', 'ArrowUp'], pad: ['P12'] }, back: { kb: ['KeyS', 'ArrowDown'], pad: ['P13'] }, left: { kb: ['KeyA', 'ArrowLeft'], pad: ['P14'] }, right: { kb: ['KeyD', 'ArrowRight'], pad: ['P15'] },
+  light: { kb: ['Mouse0', ''], pad: ['P5'] }, heavy: { kb: ['ShiftLeft+Mouse0', 'ShiftRight+Mouse0'], pad: ['P7'] }, guard: { kb: ['Mouse2', 'KeyG'], pad: ['P4'] }, parry: { kb: ['KeyF', ''], pad: ['P6'] },
+  roll: { kb: ['Space', ''], pad: ['P1'] }, lock: { kb: ['KeyQ', ''], pad: ['P11'] }, heal: { kb: ['KeyR', ''], pad: ['P2'] }, revive: { kb: ['KeyE', ''], pad: ['P0'] }, pause: { kb: ['Escape', ''], pad: ['P9'] },
+};
+const INP = (() => {
+  const d = { binds: JSON.parse(JSON.stringify(DEF_BINDS)), sens: 1, padSens: 1, invY: false };
+  try { const s = JSON.parse(localStorage.getItem('ac-input') || 'null'); if (s) { for (const [a] of ACTIONS) if (s.binds && s.binds[a]) { const b = s.binds[a]; if (Array.isArray(b.kb)) d.binds[a].kb = [b.kb[0] || '', b.kb[1] || '']; if (Array.isArray(b.pad)) d.binds[a].pad = [b.pad[0] || '']; } if (+s.sens) d.sens = +s.sens; if (+s.padSens) d.padSens = +s.padSens; d.invY = !!s.invY; } } catch (e) {}
+  d.binds.pause.kb = ['Escape', '']; return d;
+})();
+function saveInp() { localStorage.setItem('ac-input', JSON.stringify(INP)); updateHelp(); }
+const HELD = new Set();
+const bindOK = b => !!b && b.split('+').every(c => HELD.has(c));
+const act = a => INP.binds[a].kb.some(bindOK) || INP.binds[a].pad.some(bindOK);
+const isBound = code => ACTIONS.some(([a]) => [...INP.binds[a].kb, ...INP.binds[a].pad].some(b => b && b.split('+').includes(code)));
+const PAD = { active: false, prev: [], lx: 0, ly: 0, id: '' };
+let sprinting = false, rollDown = 0;
 let camYaw = Math.PI, camPitch = .25, lockOn = false, paused = true, started = false;
 const BOT = { on: false, mv: { x: 0, z: 0 } };
+function inputDown(code) {
+  if (HELD.has(code)) return; const rollWas = act('roll'); HELD.add(code);
+  let best = 0; const hits = [];
+  for (const [a] of ACTIONS) for (const b of [...INP.binds[a].kb, ...INP.binds[a].pad]) {
+    if (!b) continue; const parts = b.split('+'); if (parts[parts.length - 1] !== code || !bindOK(b)) continue;
+    if (parts.length > best) { best = parts.length; hits.length = 0; } if (parts.length === best) hits.push(a);
+  }
+  for (const a of new Set(hits)) pressAct(a, rollWas, code);
+}
+function inputUp(code) {
+  if (!HELD.has(code)) return; const rollWas = act('roll'); HELD.delete(code);
+  if (rollWas && !act('roll') && started) { if (!sprinting && rollDown && perfT - rollDown < .3) tryAct('roll'); sprinting = false; rollDown = 0; }
+}
+function pressAct(a, rollWas, code) {
+  if (a === 'pause') { if (!(code === 'Escape' && document.pointerLockElement)) togglePause(); return; }
+  if (!started || paused) return;
+  if (a === 'light' || a === 'heavy' || a === 'parry' || a === 'heal') tryAct(a);
+  else if (a === 'lock') lockOn = !lockOn && B.hp > 0;
+  else if (a === 'roll' && !rollWas) rollDown = perfT;
+}
+function setPadActive(v) { if (PAD.active !== v) { PAD.active = v; updateHelp(); } }
 addEventListener('keydown', e => {
-  if (!started) return; if (e.repeat) { if (e.code === 'Space') e.preventDefault(); return; }
-  keys[e.code] = true;
-  if (e.code === 'Space') { e.preventDefault(); spaceDown = perfT; }
-  if (e.code === 'KeyQ') lockOn = !lockOn && B.hp > 0;
-  if (e.code === 'KeyR') tryAct('heal');
-  if (e.code === 'KeyF') tryAct('parry');
-});
-addEventListener('keyup', e => {
-  keys[e.code] = false;
-  if (e.code === 'Space' && started) { if (!sprinting && perfT - spaceDown < .3) tryAct('roll'); sprinting = false; spaceDown = 0; }
-});
-addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouseL = mouseR = false; sprinting = false; spaceDown = 0; });
+  if (BIND_CAP) { capKey(e); return; }
+  if ($('binds').style.display === 'flex') { if (e.code === 'Escape') closeBinds(); return; }
+  if (!started) return;
+  if (isBound(e.code) && e.code !== 'Escape') e.preventDefault();
+  setPadActive(false);
+  if (e.repeat) return;
+  inputDown(e.code);
+}, true);
+addEventListener('keyup', e => { if (BIND_CAP) { capKeyUp(e); return; } inputUp(e.code); });
+addEventListener('blur', () => { for (const c of [...HELD]) inputUp(c); HELD.clear(); sprinting = false; rollDown = 0; });
+addEventListener('mousedown', e => { if (BIND_CAP && BIND_CAP.t === 'kb') { e.preventDefault(); e.stopPropagation(); finishCap((BIND_CAP.mod ? BIND_CAP.mod + '+' : '') + 'Mouse' + e.button); } }, true);
 renderer.domElement.addEventListener('mousedown', e => {
   if (!started) return; audio()?.resume();
-  if (document.pointerLockElement !== renderer.domElement) { lockPointer(); return; }
-  if (e.button === 0) { mouseL = true; tryAct(keys.ShiftLeft || keys.ShiftRight ? 'heavy' : 'light'); } else if (e.button === 2) mouseR = true;
+  if (document.pointerLockElement !== renderer.domElement) { setPadActive(false); lockPointer(); return; }
+  setPadActive(false); inputDown('Mouse' + e.button);
 });
-addEventListener('mouseup', e => { if (e.button === 0) mouseL = false; if (e.button === 2) mouseR = false; });
+addEventListener('mouseup', e => inputUp('Mouse' + e.button));
 addEventListener('contextmenu', e => e.preventDefault());
-addEventListener('mousemove', e => { if (document.pointerLockElement !== renderer.domElement) return; camYaw -= e.movementX * .0028; camPitch = clamp(camPitch + e.movementY * .0022, -.35, 1.1); });
+addEventListener('mousemove', e => { if (document.pointerLockElement !== renderer.domElement) return; if (Math.abs(e.movementX) + Math.abs(e.movementY) > 2) setPadActive(false); camYaw -= e.movementX * .0028 * INP.sens; camPitch = clamp(camPitch + e.movementY * .0022 * INP.sens * (INP.invY ? -1 : 1), -.35, 1.1); });
 function lockPointer() { try { const p = renderer.domElement.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
-document.addEventListener('pointerlockchange', () => { const locked = document.pointerLockElement === renderer.domElement; paused = !locked; if (!locked && started) openPause(); if (locked) $('pause').style.display = 'none'; });
+document.addEventListener('pointerlockchange', () => {
+  const locked = document.pointerLockElement === renderer.domElement;
+  if (locked) { paused = false; $('pause').style.display = 'none'; }
+  else if (started && !PAD.active && $('binds').style.display !== 'flex') { paused = true; openPause(); }
+});
+function togglePause() {
+  if (!started) return;
+  if ($('binds').style.display === 'flex') { closeBinds(); return; }
+  if ($('pause').style.display === 'flex') resumeGame();
+  else { paused = true; openPause(); if (document.pointerLockElement) document.exitPointerLock(); }
+}
+function resumeGame() { $('pause').style.display = 'none'; paused = false; if (!PAD.active) lockPointer(); }
+// gamepad
+addEventListener('gamepadconnected', e => { PAD.id = e.gamepad.id; popup('コントローラー接続', '#e8dcc4', 18, 20); renderBinds(); });
+addEventListener('gamepaddisconnected', () => { PAD.id = ''; setPadActive(false); renderBinds(); });
+const padDZ = v => Math.abs(v) < .18 ? 0 : (v - Math.sign(v) * .18) / .82;
+function pollPad(dt) {
+  const pads = navigator.getGamepads ? navigator.getGamepads() : []; let gp = null;
+  for (const p of pads) if (p && p.connected) { gp = p; break; }
+  if (!gp) { PAD.prev.forEach((on, i) => { if (on) { PAD.prev[i] = false; inputUp('P' + i); } }); PAD.lx = PAD.ly = 0; return; }
+  PAD.id = gp.id;
+  gp.buttons.forEach((b, i) => {
+    const on = b.pressed || b.value > .5; if (on === !!PAD.prev[i]) return; PAD.prev[i] = on;
+    if (on) { setPadActive(true); if (BIND_CAP) { if (BIND_CAP.t === 'pad') finishCap('P' + i); return; } if ($('binds').style.display === 'flex') { if (i === 1 || i === 9) closeBinds(); return; } if (!started) { if (i === 0 && $('menu').style.display !== 'none') $('bSolo').click(); return; } inputDown('P' + i); }
+    else inputUp('P' + i);
+  });
+  PAD.lx = padDZ(gp.axes[0] || 0); PAD.ly = padDZ(gp.axes[1] || 0);
+  const rx = padDZ(gp.axes[2] || 0), ry = padDZ(gp.axes[3] || 0);
+  if (PAD.lx || PAD.ly || rx || ry) setPadActive(true);
+  if (started && !paused) { camYaw -= rx * 2.8 * INP.padSens * dt; camPitch = clamp(camPitch + ry * 1.9 * INP.padSens * dt * (INP.invY ? -1 : 1), -.35, 1.1); }
+  if (started && paused && PAD.active && $('pause').style.display !== 'flex' && $('binds').style.display !== 'flex') paused = false;
+}
+// labels / help
+const PADN = ['A / ×', 'B / ○', 'X / □', 'Y / △', 'LB / L1', 'RB / R1', 'LT / L2', 'RT / R2', 'Back / Share', 'Start / Options', 'L3', 'R3', '十字↑', '十字↓', '十字←', '十字→', 'Home'];
+const KEYN = { Space: 'Space', ShiftLeft: '左Shift', ShiftRight: '右Shift', ControlLeft: '左Ctrl', ControlRight: '右Ctrl', AltLeft: '左Alt', AltRight: '右Alt', MetaLeft: '左⌘', MetaRight: '右⌘', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Escape: 'Esc', Tab: 'Tab', Enter: 'Enter', CapsLock: 'CapsLock', Backquote: '`', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Backslash: '\\' };
+function codeLabel(c) {
+  if (!c) return '—';
+  return c.split('+').map(x => { if (/^P\d+$/.test(x)) return PADN[+x.slice(1)] || 'ボタン' + x.slice(1); if (x.startsWith('Mouse')) return ['左クリック', 'ホイール押し', '右クリック', 'マウス4', 'マウス5'][+x.slice(5)] || x; if (x.startsWith('Key')) return x.slice(3); if (x.startsWith('Digit')) return x.slice(5); if (x.startsWith('Numpad')) return 'テンキー' + x.slice(6); return KEYN[x] || x; }).join(' + ');
+}
+function actLabel(a) { const bb = INP.binds[a], p = bb.pad.find(Boolean), k = bb.kb.find(Boolean); return (PAD.active && p ? codeLabel(p) : k ? codeLabel(k) : p ? codeLabel(p) : '未設定'); }
+function updateHelp() {
+  const L = actLabel, mv = PAD.active ? '左スティック' : ['forward', 'left', 'back', 'right'].map(a => codeLabel(INP.binds[a].kb.find(Boolean))).join(''), cam = PAD.active ? '右スティック' : 'マウス';
+  $('help').innerHTML = esc(`移動 ${mv} / 視点 ${cam} / 攻撃 ${L('light')} / 強攻撃 ${L('heavy')}`) + '<br>' + esc(`ガード ${L('guard')} 長押し / パリィ ${L('parry')} / 回避 ${L('roll')}（長押しでダッシュ）`) + '<br>' + esc(`ロックオン ${L('lock')} / 回復 ${L('heal')} / 蘇生 ${L('revive')} / メニュー ${L('pause')}`);
+}
+// rebinding screen
+let BIND_CAP = null;
+function renderBinds() {
+  const T = $('bindTbl'); if (!T) return;
+  let h = '<tr><th>操作</th><th>キー・マウス 1</th><th>キー・マウス 2</th><th>コントローラー</th></tr>';
+  for (const [a, name] of ACTIONS) {
+    const bb = INP.binds[a], cell = (t, i) => a === 'pause' && t === 'kb' ? `<td><span class="bk fixed">${i ? '—' : 'Esc（固定）'}</span></td>` : `<td><button class="bk" data-a="${a}" data-t="${t}" data-i="${i}">${esc(codeLabel(bb[t][i]))}</button></td>`;
+    h += `<tr><td>${name}</td>${cell('kb', 0)}${cell('kb', 1)}${cell('pad', 0)}</tr>`;
+  }
+  T.innerHTML = h;
+  T.querySelectorAll('button.bk').forEach(b => b.onclick = () => startCap(b));
+  $('padStat').textContent = PAD.id ? 'コントローラー接続中：' + PAD.id.slice(0, 60) : 'コントローラー未接続（つないでボタンを押すと認識される）';
+  $('sens').value = INP.sens; $('padSens').value = INP.padSens; $('invY').checked = INP.invY;
+}
+function startCap(el) {
+  if (BIND_CAP) finishCap(null);
+  BIND_CAP = { a: el.dataset.a, t: el.dataset.t, i: +el.dataset.i, el, mod: null };
+  el.classList.add('cap'); el.textContent = BIND_CAP.t === 'pad' ? 'ボタンを押す…' : 'キー / マウスを押す…';
+}
+function finishCap(code) {
+  const C = BIND_CAP; BIND_CAP = null; if (!C) return;
+  if (code) for (const [a] of ACTIONS) for (const t of ['kb', 'pad']) INP.binds[a][t] = INP.binds[a][t].map(b => b === code ? '' : b);
+  if (code !== null) { INP.binds[C.a][C.t][C.i] = code; saveInp(); }
+  renderBinds();
+}
+const MODS = ['ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'MetaLeft', 'MetaRight'];
+function capKey(e) {
+  e.preventDefault(); e.stopPropagation(); if (e.repeat) return;
+  if (e.code === 'Escape') return finishCap(null);
+  if (BIND_CAP.t === 'pad') { if (e.code === 'Delete' || e.code === 'Backspace') finishCap(''); return; }
+  if (e.code === 'Delete' || e.code === 'Backspace') return finishCap('');
+  if (MODS.includes(e.code) && !BIND_CAP.mod) { BIND_CAP.mod = e.code; BIND_CAP.el.textContent = codeLabel(e.code) + ' + …'; return; }
+  finishCap((BIND_CAP.mod && BIND_CAP.mod !== e.code ? BIND_CAP.mod + '+' : '') + e.code);
+}
+function capKeyUp(e) { if (BIND_CAP && BIND_CAP.mod === e.code) finishCap(e.code); }
+function openBinds() { $('binds').style.display = 'flex'; renderBinds(); if (document.pointerLockElement) document.exitPointerLock(); }
+function closeBinds() { if (BIND_CAP) finishCap(null); $('binds').style.display = 'none'; }
 
 function wdef(a) { const W = ST.W; return a === 'light' ? W.lt : a === 'heavy' ? W.hv : null; }
 function actDur(a) { const d = wdef(a); if (d) return d.dur; return { roll: ST.roll.dur, heal: 1.3, hurt: .5, block: .35, gbreak: 1.1, parry: .75, crit: 1.8, revive: 99 }[a] || 0; }
@@ -1437,8 +1570,9 @@ function startAct(a) {
 }
 function moveInput() {
   if (BOT.on) return BOT.mv;
-  let f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0), r = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
-  const l = Math.hypot(f, r); if (!l) return { x: 0, z: 0 }; f /= l; r /= l;
+  let f = (act('forward') ? 1 : 0) - (act('back') ? 1 : 0), r = (act('right') ? 1 : 0) - (act('left') ? 1 : 0);
+  if (PAD.lx || PAD.ly) { f = -PAD.ly; r = PAD.lx; }
+  const l = Math.hypot(f, r); if (!l) return { x: 0, z: 0 }; const k = Math.min(1, l) / l; f *= k; r *= k;
   const fx = Math.sin(camYaw), fz = Math.cos(camYaw);
   return { x: fx * f - fz * r, z: fz * f + fx * r };
 }
@@ -1460,12 +1594,12 @@ function updateMe(dt) {
   else if (d && ME.queued && ME.at > d.t1 + .12) { if (a === 'light') ME.lastLightEnd = perfT; const q = ME.queued; ME.act = ''; startAct(q); }
   else if (a === 'block' && ME.queued && ME.at > .2) { const q = ME.queued; ME.act = ''; startAct(q); }
   // guard state
-  const wantGuard = !!(mouseR || keys.KeyG || BOT.guard) && ME.st > -5;
+  const wantGuard = !!(act('guard') || BOT.guard) && ME.st > -5;
   ME.guard = wantGuard && (!ME.act || ME.act === 'block' || (ST.W.guardAtk && ME.act === 'light'));
   // movement
   const mv = moveInput(); let tx = 0, tz = 0;
-  const spaceHeld = (keys.Space && spaceDown && perfT - spaceDown > .3) || BOT.sprint; if (spaceHeld && (mv.x || mv.z)) sprinting = true;
-  const sprint = sprinting && keys.Space || BOT.sprint;
+  const spaceHeld = (act('roll') && rollDown && perfT - rollDown > .3) || BOT.sprint; if (spaceHeld && (mv.x || mv.z)) sprinting = true;
+  const sprint = sprinting && act('roll') || BOT.sprint;
   const A = ME.act;
   if (!A) {
     let sp = ME.guard ? 2.6 : (sprint && ME.st > 0 && (mv.x || mv.z)) ? 7.2 : 4.6; sp *= ST.roll.walk; if (sp > 6) { ME.st -= 14 * dt; ME.stDelay = .4; }
@@ -1479,7 +1613,7 @@ function updateMe(dt) {
   else if (A === 'hurt' || A === 'gbreak' || A === 'block') { const D = actDur(A), k = 1 - ME.at / D; tx = ME.kbx * k; tz = ME.kbz * k; }
   else if (A === 'crit') { ME.x = lerp(ME.x, ME.cx, Math.min(1, dt * 10)); ME.z = lerp(ME.z, ME.cz, Math.min(1, dt * 10)); ME.yaw += wrapA(Math.atan2(B.x - ME.x, B.z - ME.z) - ME.yaw) * Math.min(1, dt * 10);
     if (!ME.hitDone && ME.at > .78) { ME.hitDone = true; const th = ST.S.twoHand || 1, dmg = Math.round((ST.W.hv.dmg * 2.4 + 110) * th); dealDamage(dmg, 0); _p.set(ME.x + Math.sin(ME.yaw) * 1.2, 1.4, ME.z + Math.cos(ME.yaw) * 1.2); sparks(_p.x, _p.y, _p.z, 40, 0xff3020, 8, .09); sfx('crit', 1.2); hitStop = .25; shake = .6; popup('致命の一撃', '#ff6a40', 30, 30); } }
-  else if (A === 'revive') { if (!(keys.KeyE || BOT.rev)) ME.act = ''; }
+  else if (A === 'revive') { if (!(act('revive') || BOT.rev)) ME.act = ''; }
   const kk = Math.min(1, dt * (ME.act ? 30 : 12));
   ME.vx = lerp(ME.vx, tx, kk); ME.vz = lerp(ME.vz, tz, kk);
   ME.x += ME.vx * dt; ME.z += ME.vz * dt; collide(ME);
@@ -1509,8 +1643,8 @@ function updateMe(dt) {
   if (!ME.act || ME.act === 'revive') {
     let best = null, bd = 2.2; for (const o of OTHERS.values()) if (o.dn && o.pres && o.pres.rd === B.rd && !(ME.revHold > 0 && o.id === ME.revId)) { const dd = Math.hypot(o.x - ME.x, o.z - ME.z); if (dd < bd) { bd = dd; best = o; } }
     if (best) {
-      if (keys.KeyE || BOT.rev) { if (ME.act !== 'revive' || ME.revId !== best.id) { ME.act = 'revive'; ME.at = 0; ME.revId = best.id; ME.revT = 0; } ME.revT += dt; ME.yaw = Math.atan2(best.x - ME.x, best.z - ME.z); promptText = `${best.name} を蘇生中… ${Math.min(100, ME.revT / 3 * 100) | 0}%`; if (ME.revT >= 3) { ME.act = ''; ME.revT = 3; ME.revHold = 1.5; } }
-      else { promptText = `E 長押しで ${best.name} を蘇生`; if (ME.act === 'revive') ME.act = ''; if (!(ME.revHold > 0)) ME.revT = 0; }
+      if (act('revive') || BOT.rev) { if (ME.act !== 'revive' || ME.revId !== best.id) { ME.act = 'revive'; ME.at = 0; ME.revId = best.id; ME.revT = 0; } ME.revT += dt; ME.yaw = Math.atan2(best.x - ME.x, best.z - ME.z); promptText = `${best.name} を蘇生中… ${Math.min(100, ME.revT / 3 * 100) | 0}%`; if (ME.revT >= 3) { ME.act = ''; ME.revT = 3; ME.revHold = 1.5; } }
+      else { promptText = `${actLabel('revive')} 長押しで ${best.name} を蘇生`; if (ME.act === 'revive') ME.act = ''; if (!(ME.revHold > 0)) ME.revT = 0; }
     } else if (ME.act === 'revive') ME.act = '';
   }
   if (!promptText && canCrit() && (!ME.act)) promptText = '攻撃で 致命の一撃';
@@ -1523,7 +1657,7 @@ function dealDamage(dmg, pz) {
   else { B.hp = Math.max(1, B.hp - dmg); B.poise += pz; bossHpGhost = 1; }
 }
 let hitStop = 0, bossHpGhost = 0;
-function downMe() { ME.hp = 0; ME.dn = true; ME.act = ''; ME.guard = false; lockOn = false; ME.deaths = (ME.deaths || 0) + 1; showMsg('力尽きた', 'red', NET.room && OTHERS.size ? '仲間に蘇生してもらおう（E長押し）' : ''); }
+function downMe() { ME.hp = 0; ME.dn = true; ME.act = ''; ME.guard = false; lockOn = false; ME.deaths = (ME.deaths || 0) + 1; showMsg('力尽きた', 'red', NET.room && OTHERS.size ? '仲間に蘇生してもらおう' : ''); }
 function hurtMe(h, sx, sz) {
   if (h.dot) { if (ME.dn || END.state) return; const dmg = Math.max(1, Math.round(h.dmg * (1 - ST.A.cut))); ME.hp -= dmg; ME.dmgTaken = (ME.dmgTaken || 0) + dmg; $('hurt').style.opacity = .5; setTimeout(() => $('hurt').style.opacity = 0, 120); if (ME.hp <= 0) downMe(); return; }
   if (ME.dn || ME.iframes || ME.invT > 0 || END.state) return;
@@ -1740,6 +1874,7 @@ function botThink(dt) {
 let perfT = 0, last = performance.now();
 function frame(dt) {
   perfT += dt;
+  pollPad(dt);
   if (hitStop > 0) { hitStop -= dt; dt *= .15; }
   ME.invT -= dt;
   if (BOT.on && started) botThink(dt);
@@ -1778,7 +1913,14 @@ function openPause() {
   $('bossSel2').disabled = !NET.isLeader; $('diffSel2').disabled = !NET.isLeader; $('diffSel2').value = (NET.isLeader ? wantHard : B.hard) ? '1' : '0'; $('bRetry').style.display = NET.isLeader ? '' : 'none';
   $('bossNote').textContent = NET.isLeader ? (NET.room ? 'あなたがホスト。ボスを変えたら「再挑戦」で反映' : 'ボスや難易度を変えたら「再挑戦」で反映') : 'ボス・難易度の変更と再挑戦はホストだけができる';
 }
-$('bResume').onclick = () => { $('pause').style.display = 'none'; lockPointer(); };
+$('bResume').onclick = () => { setPadActive(false); resumeGame(); };
+$('bBinds').onclick = $('bBinds2').onclick = () => openBinds();
+$('bBindClose').onclick = () => closeBinds();
+$('bBindReset').onclick = () => { INP.binds = JSON.parse(JSON.stringify(DEF_BINDS)); INP.sens = 1; INP.padSens = 1; INP.invY = false; saveInp(); renderBinds(); };
+$('sens').oninput = e => { INP.sens = +e.target.value; saveInp(); };
+$('padSens').oninput = e => { INP.padSens = +e.target.value; saveInp(); };
+$('invY').onchange = e => { INP.invY = e.target.checked; saveInp(); };
+updateHelp();
 $('bRetry').onclick = () => { if (!NET.isLeader) return; $('pause').style.display = 'none'; B.rd++; resetRound(); lockPointer(); };
 $('bTitle').onclick = () => { location.href = location.pathname; };
 $('nm').value = localStorage.getItem('ac-name') || ('灰の騎士' + (Math.random() * 90 + 10 | 0));
@@ -1786,7 +1928,7 @@ const qs = new URLSearchParams(location.search); if (qs.get('room')) $('code').v
 function begin(code) {
   ME.name = $('nm').value.trim().slice(0, 12) || '名無し'; localStorage.setItem('ac-name', ME.name);
   started = true; $('menu').style.display = 'none'; $('hud').style.display = 'block'; audio()?.resume();
-  resetRound(); lockPointer();
+  resetRound(); lockPointer(); if (PAD.active) paused = false;
   if (code) $('room').innerHTML = `部屋 <b>${esc(code)}</b><br>招待リンク: <span style="user-select:text">${esc(location.origin + location.pathname + '?room=' + code)}</span>`;
 }
 async function joinRoom(code) {
@@ -1810,7 +1952,7 @@ requestAnimationFrame(loop);
 window.__ac = {
   B, ME, BOSSES, BOT, get BD() { return BD; }, get BJ() { return BJ; }, get ST() { return ST; }, get END() { return END; }, get FIGHT() { return FIGHT; }, OTHERS, NET,
   sim(n = 60, dt = 1 / 60) { for (let i = 0; i < n; i++) frame(dt); }, start(a) { startAttack(a, bossTargets()[0]); }, begin, unpause() { paused = false; },
-  setBoss(id, hard) { wantBoss = id; if (hard !== undefined) wantHard = !!hard; B.rd++; resetRound(); }, equip(w, s, a) { EQ = { w, s, a }; calcStats(); rebuildMe(); }, tryAct, render() { renderer.render(scene, camera); }, cam(a, d, h) { CAMO = a === null ? null : [a, d, h]; }, camFix(pos, look) { CAMO = { fixed: 1, pos, look }; }, KME: () => KME,
+  setBoss(id, hard) { wantBoss = id; if (hard !== undefined) wantHard = !!hard; B.rd++; resetRound(); }, equip(w, s, a) { EQ = { w, s, a }; calcStats(); rebuildMe(); }, tryAct, render() { renderer.render(scene, camera); }, cam(a, d, h) { CAMO = a === null ? null : [a, d, h]; }, camFix(pos, look) { CAMO = { fixed: 1, pos, look }; }, KME: () => KME, get camYaw() { return camYaw; }, get paused() { return paused; },
 };
 </script>
 </body>
