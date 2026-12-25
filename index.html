@@ -1735,9 +1735,9 @@ function animBoss(dt) {
 const WEAPONS = {
   sword: { name: 'ロングソード', wt: 4, style: 'slash', reach: 2.6, combo: 2, lt: { dur: .55, t0: .2, t1: .34, dmg: 42, pz: 30, st: 18 }, hv: { dur: 1.0, t0: .5, t1: .64, dmg: 95, pz: 80, st: 32 }, desc: '扱いやすい直剣。迷ったらこれ。' },
   katana: { name: '打刀', wt: 3, style: 'slash', reach: 2.7, combo: 3, bleed: 30, lt: { dur: .45, t0: .16, t1: .28, dmg: 34, pz: 20, st: 15 }, hv: { dur: .85, t0: .42, t1: .55, dmg: 78, pz: 60, st: 28 }, desc: '速い刀。当て続けると【出血】で大ダメージ。' },
-  great: { name: '灰鉄の大剣', wt: 12, style: 'smash', reach: 3.4, combo: 2, lt: { dur: .95, t0: .44, t1: .58, dmg: 82, pz: 75, st: 28 }, hv: { dur: 1.5, t0: .86, t1: 1.0, dmg: 165, pz: 160, st: 42 }, desc: '重くて遅いが一撃と体幹削りが大きい。' },
+  great: { name: '灰鉄の大剣', wt: 12, style: 'smash', reach: 3.4, combo: 2, lt: { dur: .95, t0: .44, t1: .58, dmg: 82, pz: 75, st: 28 }, hv: { dur: 1.5, t0: .86, t1: 1.0, dmg: 165, pz: 160, st: 42 }, desc: '重くて遅いが一撃と体幹削りが大きい。ガードカウンターは怯まず振り切る。' },
   spear: { name: '騎士の槍', wt: 5, style: 'thrust', reach: 3.8, combo: 2, guardAtk: true, lt: { dur: .5, t0: .18, t1: .3, dmg: 38, pz: 26, st: 16 }, hv: { dur: .95, t0: .5, t1: .62, dmg: 84, pz: 70, st: 30 }, desc: 'リーチが長い。ガードしたまま突ける。' },
-  hammer: { name: '岩砕きの大槌', wt: 15, style: 'smash', reach: 3.0, combo: 2, lt: { dur: 1.0, t0: .48, t1: .62, dmg: 72, pz: 110, st: 30 }, hv: { dur: 1.6, t0: .95, t1: 1.08, dmg: 150, pz: 230, st: 46 }, desc: '体幹を一気に削る。ボスを崩して致命の一撃を狙え。' },
+  hammer: { name: '岩砕きの大槌', wt: 15, style: 'smash', reach: 3.0, combo: 2, lt: { dur: 1.0, t0: .48, t1: .62, dmg: 72, pz: 110, st: 30 }, hv: { dur: 1.6, t0: .95, t1: 1.08, dmg: 150, pz: 230, st: 46 }, desc: '体幹を一気に削る。ボスを崩して致命の一撃を狙え。ガードカウンターは怯まず振り切る。' },
 };
 const SHIELDS = {
   none: { name: 'なし（両手持ち）', wt: 0, guard: .45, stab: .3, parry: null, twoHand: 1.2, desc: '攻撃力1.2倍。ガードは弱くパリィ不可。' },
@@ -2420,7 +2420,8 @@ function hurtMe(h, sx, sz) {
   ME.hp -= dmg; ME.invT = .35; ME.dmgTaken = (ME.dmgTaken || 0) + dmg;
   if (!guarded) { sfx('hurt'); shake = Math.max(shake, .5); $('hurt').style.opacity = 1; setTimeout(() => $('hurt').style.opacity = 0, 160); POST.u.ab.value = Math.max(POST.u.ab.value, .6); for (let i = 0; i < 14; i++) PS.emit(ME.x, 1.2, ME.z, rnd(-3, 3) + dx / l * 2, rnd(0, 4), rnd(-3, 3) + dz / l * 2, 0x8a0a0a, { life: rnd(.3, .7), s0: rnd(.05, .13), s1: .03, g: 14, a: 1.4, k: 3, b: .9 }); }
   if (ME.hp <= 0) { downMe(); return; }
-  if (!guarded && !(ST.A.poise && dmg < ST.A.poise)) { ME.act = 'hurt'; ME.at = 0; ME.queued = ''; ME.kbx = dx / l * h.kb; ME.kbz = dz / l * h.kb; }
+  const armor = ME.act === 'gc' && ST.W.style === 'smash' && ME.at <= wdef('gc').t1; // 重い武器のガードカウンターは、振り切るまでひるまない（ダメージは受ける）
+  if (!guarded && !armor && !(ST.A.poise && dmg < ST.A.poise)) { ME.act = 'hurt'; ME.at = 0; ME.queued = ''; ME.kbx = dx / l * h.kb; ME.kbz = dz / l * h.kb; }
 }
 
 /* =========================================================
